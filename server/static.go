@@ -146,7 +146,11 @@ func (s staticSite) serveFile(w http.ResponseWriter, r *http.Request, name, lang
 	if lang != "" {
 		w.Header().Set("Content-Language", htmlLanguage(lang))
 	}
-	if strings.HasSuffix(name, ".data") {
+	switch path.Ext(name) {
+	case ".xml":
+		// System MIME databases disagree on XML, including gzipped sitemaps.
+		w.Header().Set("Content-Type", "application/xml")
+	case ".data":
 		w.Header().Set("Content-Type", "text/x-script")
 		w.Header().Set("X-Robots-Tag", "noindex")
 	}
