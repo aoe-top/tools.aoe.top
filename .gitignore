@@ -1,7 +1,9 @@
-# Nuxt dev/build outputs
-.output
-.nuxt
-.nitro
+# Build outputs and local GeoIP data
+web/.react-router/
+web/build/
+data/
+server/toolbox
+coverage/
 .cache
 dist
 
@@ -21,3 +23,7 @@ logs
 .env
 .env.*
 !.env.example
+
+# Private design exports and local image generation
+/.stitch/
+/output/

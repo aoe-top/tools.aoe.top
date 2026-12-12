@@ -1,0 +1,36 @@
+services:
+  toolbox:
+    image: ${TOOLBOX_IMAGE:-xiaomo-toolbox:local}
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-https://tools.aoe.top}
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      GEOIP_AUTO_UPDATE: ${GEOIP_AUTO_UPDATE:-true}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
+      UPSTREAM_FAKE_IP_CIDRS: ${UPSTREAM_FAKE_IP_CIDRS:-}
+      GOOGLE_ANALYTICS_ID: ${GOOGLE_ANALYTICS_ID:-}
+      GOOGLE_ADSENSE_ID: ${GOOGLE_ADSENSE_ID:-}
+      AD_SLOT_TOP: ${AD_SLOT_TOP:-}
+      AD_SLOT_SIDE: ${AD_SLOT_SIDE:-}
+      AD_SLOT_FEED: ${AD_SLOT_FEED:-}
+      AD_SLOT_BOTTOM: ${AD_SLOT_BOTTOM:-}
+      ICP: ${ICP:-湘ICP备2021011453号-1}
+    volumes:
+      - geo:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      start_period: 5s
+      interval: 15s
+      timeout: 4s
+      retries: 3
+volumes:
+  geo:

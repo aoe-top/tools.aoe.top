@@ -1,0 +1,52 @@
+.xm-network {
+  grid-template-columns: minmax(0, 1fr);
+}
+.xm-network form input {
+  min-width: min(100%, 230px);
+  flex-basis: 220px;
+  font:
+    16px/1.5 Menlo,
+    monospace;
+}
+.xm-network dl {
+  margin-bottom: 0;
+}
+.xm-network .item {
+  display: grid;
+  grid-template-columns: minmax(95px, 28%) minmax(0, 1fr);
+  gap: 12px;
+}
+.xm-network dt {
+  color: var(--muted);
+}
+.xm-network dd {
+  font-family: Menlo, monospace;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.xm-network [role="alert"] {
+  color: var(--error);
+  background: var(--negative);
+}
+.xm-network textarea {
+  width: 100%;
+  min-height: 120px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+@media (max-width: 540px) {
+  .xm-network form input {
+    min-width: 100%;
+  }
+  .xm-network form button {
+    flex: 1;
+  }
+  .xm-network .item {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .xm-network button {
+    min-height: 44px;
+  }
+}

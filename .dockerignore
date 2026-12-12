@@ -1,0 +1,15 @@
+**/node_modules
+**/.react-router
+**/build
+**/data
+.git
+.stitch
+.env*
+**/.DS_Store
+**/coverage
+**/toolbox
+web/tests
+**/*.log
+output
+.playwright-cli
+**/.cache
