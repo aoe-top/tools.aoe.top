@@ -136,10 +136,51 @@ function Article({ p, a, data }: { p: Page; a: Body; data: PageData | null }) {
       <List title={t.examples} items={a.examples} />
       {a.sections?.map((s) => (
         <div key={s.heading}>
-          <h2>{s.heading}</h2>
+          <h2 id={s.id}>{s.heading}</h2>
           {s.body.map((text) => (
             <p key={text}>{text}</p>
           ))}
+          {s.table && (
+            // Only the table scrolls sideways on narrow screens; keyboard users can focus it.
+            <div
+              className="table-scroll"
+              role="region"
+              aria-label={s.heading}
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    {s.table.head.map((cell, i) => (
+                      <th key={i} scope="col">
+                        {cell}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.table.rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((cell, j) => (
+                        <td key={j}>{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!!s.links?.length && (
+            <ul className="points">
+              {s.links.map((l) => (
+                <li key={l.href}>
+                  <a className="link" href={l.href}>
+                    {l.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ))}
       <List title={t.limits} items={a.limits} />
