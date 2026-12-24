@@ -43,6 +43,16 @@
 
 入选 14 个：office 6 个（pdf-merge、pdf-split、pdf-pages、pdf-image、image-pdf、excel-csv），media 4 个（image-compressor、image-converter、image-resize、qr-generator），local/edit 4 个（percent、date、units、json-formatter）。
 
+不在 16 个候选里、本轮也不做的 5 个本地工具（页面现状保留，下一轮用同一套建议词方法再评估）。行号指 `/tmp/tools-aoe-seo/notes/google-suggest-2026-12-24.txt`：
+
+| 工具 id | 本轮不做的理由 |
+| --- | --- |
+| `word-count` | 建议词里有 `google docs`、`grammarly`、`word count on word`（第 57 行），不少人在找编辑器自带的字数统计，本站页面只能做通用统计。 |
+| `timestamp` | 建议词第二多的是 `unix timestamp discord`（第 54 行），工具不输出 Discord 格式（第 6 节已列“不做”）；其余 `to date`、`milliseconds` 现有页面已能做，没有要新写的独立事实。 |
+| `password` | 建议词大多是固定位数（8、12、14、15、16、20 characters，第 56 行），按位数建页是只换数字的薄页；`with words` 要单词口令，工具只按字符集生成（`tools/local/core.ts:189`）。 |
+| `uuid` | 建议词多是 `python`、`java`、`javascript`、`minecraft`（第 58 行），搜的人多在找代码或游戏 UUID；`v4`、`v7` 现有工具已支持（`tools/local/calculation-tools.tsx:255-256`）。 |
+| `base64` | 本轮没有抓 base64 的建议词，没有依据判断意图，不凭印象排期；页面属加密编码类，也没有广告位（`site.ts:53-56`）。 |
+
 ## 2. 查询簇总表（30 个）
 
 | # | 主词 | 目标 URL | 页面类型 |
@@ -58,9 +68,9 @@
 | C09 | excel to csv | `/en/tools/excel-csv` | 工具主页 |
 | C10 | csv to excel | `/en/tools/excel-csv/csv-to-excel`（新页） | 长尾页 |
 | C11 | csv to json / json to csv | `/en/tools/csv-json` | 现状保留 |
-| C12 | compress image | `/en/tools/image-compressor`（含 `#png`） | 工具主页 + 锚点 |
+| C12 | compress image | `/en/tools/image-compressor`（含 `#png`、`#jpeg`） | 工具主页 + 锚点 |
 | C13 | compress image to 100kb | `/en/tools/image-compressor/target-size`（新页） | 长尾页（依赖下一轮功能） |
-| C14 | compress jpeg | `/en/tools/image-compressor/jpeg`（新页） | 长尾页 |
+| C14 | compress jpeg | `/en/tools/image-compressor#jpeg` | 锚点 |
 | C15 | image converter | `/en/tools/image-converter`（含 `#to-webp`） | 工具主页 + 锚点 |
 | C16 | png to jpg / webp to jpg | `/en/tools/image-converter/png-to-jpg`（新页） | 长尾页 |
 | C17 | webp to png / jpg to png | `/en/tools/image-converter/webp-to-png`（新页） | 长尾页 |
@@ -163,7 +173,7 @@
 - 目标：`/en/tools/image-pdf` · 工具主页；`#png-to-pdf` 锚点。
 - Title：`JPG to PDF: Combine Images into One PDF · XiaoMo Toolbox`（56）
 - H1：`Combine Images into One PDF`
-- 本站真实能力：输入 PNG、JPG、WebP、GIF、BMP、AVIF（`tools/office/model.ts:9-10,15`）；可排序（`tools/office/components.tsx:116`）；纸张可选“按图片大小”、A4、US Letter（`tools/office/index.tsx:680-682`，`tools/office/pdf.ts:136`）；边距 0–100 pt（`tools/office/index.tsx:686-692`）；页面白底（`tools/office/pdf.ts:140`）；单张图片最大 8192 px 边长、2400 万像素（`tools/office/pdf.ts:103`）。
+- 本站真实能力：输入 PNG、JPG、WebP、GIF、BMP、AVIF（`tools/office/model.ts:9-10,15`）；可排序（`tools/office/components.tsx:116`）；纸张可选“按图片大小”、A4、US Letter（`tools/office/index.tsx:680-682`，`tools/office/pdf.ts:136`）；边距 0–100 pt（`tools/office/index.tsx:686-692`）；页面白底（`tools/office/pdf.ts:140`）；尺寸上限 8192 px 边长、2400 万像素（`tools/office/pdf.ts:103`）**只对先转成 PNG 的图片成立**：PNG、WebP、GIF、BMP、AVIF 和带旋转标记的 JPEG（`tools/office/pdf.ts:132`）。EXIF 方向为 1 的普通 JPEG 按原字节嵌入（`tools/office/pdf.ts:131`），不经过这道检查，文案不能写“所有图片最大 8192 px”。
 - 独立事实：EXIF 方向为正常（1）的 JPEG 按原字节嵌入，不重新压缩（`tools/office/pdf.ts:131`）；其他格式和带旋转标记的 JPEG 先转成 PNG 再嵌入（`tools/office/pdf.ts:132`，转换函数 `tools/office/pdf.ts:92-120`）。
 - `#png-to-pdf` 写法：PNG 会被重新编码为 PNG（无损）后嵌入；透明区域落在白色页面上。
 - 变现：无（现状）。
@@ -209,7 +219,7 @@
 - Title：`Compress Images Without Uploading Them · XiaoMo Toolbox`（55）
 - H1：`Compress Images in Your Browser`
 - 本站真实能力：输入 JPG、PNG、WebP（`tools/media/image-core.ts:15,24-51`）；动图（APNG、动画 WebP）会被拒绝（`tools/media/image-core.ts:30,45`）；输出默认 WebP，可选 JPEG、PNG（`tools/media/image-transform.tsx:70,99`）；质量默认 82（`tools/media/image-transform.tsx:71`）；结果显示体积变化百分比（`tools/media/image-transform.tsx:26`）；导出会去掉原图元数据（`tools/media/image-transform.tsx:103`，`tools/media/image-messages.ts:20`）；可批量并打包 ZIP（`tools/media/image-transform.tsx:67`，`tools/media/image-core.ts:171`）；单图最大 16384 px 边长、4000 万像素（`tools/media/canvas.ts:55`）；浏览器不能编码 WebP 时（如部分 Safari）改用 WASM 编码器（`tools/media/canvas.ts:75-97`，`tools/media/webp.worker.ts:3`）。
-- 注意：压缩器没有“保持原格式”选项（`FormatField` 没传 `same`，`tools/media/image-transform.tsx:99`），默认会把 JPG 变成 WebP。这是 C14 长尾页存在的理由。
+- 注意：压缩器没有“保持原格式”选项（`FormatField` 没传 `same`，`tools/media/image-transform.tsx:99`），默认会把 JPG 变成 WebP。想保持 JPG 要手动选 JPEG 输出，这一点写进 `#jpeg` 小节（见 C14）。
 - `#png` 写法（如实说明）：选 PNG 输出时是无损编码，没有质量滑块（`tools/media/image-transform.tsx:100-101`），体积不一定变小。想明显变小，可转 WebP（保留透明）或 JPEG（透明区填白）。保持 PNG 格式的有损压缩（调色板量化）不支持，列入 backlog。
 - 变现：无（现状）；可选 App 导流（待定）。
 - 竞争备注：美国与英国建议词都以具体 KB/MB 为主（英国建议里紧跟主词的是 `compress image to 50kb`）。`without losing quality` 是常见变体，页面不能承诺“不损失质量”，只能说明 PNG 无损、JPEG/WebP 可调质量。
@@ -220,19 +230,18 @@
 - 目标：`/en/tools/image-compressor/target-size`（新页）· 长尾页。**只建这一页**，不按 50/100/200 KB 各建一页（见第 5 节）。
 - Title：`Compress an Image to a Target Size in KB · XiaoMo Toolbox`（57）
 - H1：`Compress an Image to a Specific File Size`
-- 预设参数：目标体积模式开启，常用档位 50 KB、100 KB、200 KB、500 KB、1 MB 作为页内快捷按钮。参数名由下一轮实现决定。
-- 本站真实能力：**当前代码没有目标体积模式**，只能手动调质量再看结果体积（`tools/media/image-transform.tsx:26,71`）。“压缩到指定 KB”是下一轮要加的新能力（约定见任务说明）。**功能上线并通过测试之前，这一页不发布。**
+- 预设参数：`sizeMode: "target"`，`targetValue`（字符串，如 `"100"`），`targetUnit`（`"KB"` 或 `"MB"`，1 KB = 1000 字节）。三个键和默认值见 seo/media-kb 分支的 `tools/media/image-transform.tsx:71-72,112-114` 与 `tools/media/target-size.ts:24-29`；页内快捷按钮 50 KB、100 KB、200 KB、500 KB、1 MB 由工具自带（`target-size.ts:27-29`），不用写进预设。
+- 本站真实能力：**基线 `e171219` 没有目标体积模式**，只能手动调质量再看结果体积（`tools/media/image-transform.tsx:26,71`）。“压缩到指定 KB”在 seo/media-kb 分支实现（`c41d534`、`23ec698`），还没有合入。**功能合入并通过测试之前，这一页不发布。**
 - 变现：无（现状）。
 - 竞争备注：建议词中这类变体数量最多，且同时出现在 US 与 UK 建议中；`compress jpg to 200kb i love pdf` 说明品牌在位。
 
 #### C14 compress jpeg
 - 长尾变体：compress jpg, compress jpeg file size, compress jpg to smaller size, compress jpeg image, compress jpg online free
 - 意图：交易型，体积变小但仍然是 JPG（很多上传表单只收 JPG）。
-- 目标：`/en/tools/image-compressor/jpeg`（新页）· 长尾页
-- Title：`Compress JPG Files and Keep Them as JPG · XiaoMo Toolbox`（56）
-- H1：`Compress JPG Images`
-- 预设参数：`format: "image/jpeg"`（`tools/media/image-transform.tsx:70`）
-- 独立事实：父页默认输出 WebP，本页预设 JPEG，结果仍是 `.jpg`；质量默认 82（`tools/media/image-transform.tsx:71`）；透明区域填白（`tools/media/image-core.ts:70`，`tools/media/image-messages.ts:19`）；导出去掉 EXIF 等元数据（`tools/media/image-messages.ts:20`）。
+- 目标：`/en/tools/image-compressor#jpeg` · 锚点（**不再**另开 `jpeg` 变体页）
+- 小节标题（H2）：`Compress a JPG and keep it as JPG`
+- 为什么不建页：它和 C16 的 `/en/tools/image-converter/png-to-jpg`（新页）是同一个 `TransformTool`、同一条 JPEG 编码路径，差别只有默认质量 82 与 90 和文件名后缀（`tools/media/image-transform.tsx:66-71,81`）。“透明区填白”“去元数据”两条事实 png-to-jpg 页和父页都会写，第 5 节规则③（父页没有的可核对事实）不成立，单开一页就是近重复薄页。
+- `#jpeg` 写法：父页默认输出 WebP，要保持 JPG 就把输出选成 JPEG，结果仍是 `.jpg`；质量默认 82（`tools/media/image-transform.tsx:71`）；透明区域填白（`tools/media/image-core.ts:70`，`tools/media/image-messages.ts:19`）；导出去掉 EXIF 等元数据（`tools/media/image-messages.ts:20`）。
 - 变现：无（现状）。
 - 竞争备注：建议词多带具体 KB 数，交给 C13。
 
@@ -413,7 +422,9 @@
 - 变现：无（现状）。
 - 竞争备注：建议词含 `chrome extension`、`vscode`、`notepad++`，很多人想要编辑器内方案。
 
-## 4. 长尾页清单（11 个新页）
+## 4. 长尾页清单（10 个新页）
+
+原计划 11 个。压缩器的 `jpeg` 变体页已改为压缩器页里的 `#jpeg` 小节（理由见 C14），所以是 10 个。
 
 全部只有英文，不输出其他语言的 hreflang。每页必须：把预设显示在工具控件上，用户可以改；首屏讲清本页的独立事实；链接回父工具页；不复制父页的指南文字。
 
@@ -423,8 +434,7 @@
 | `/en/tools/excel-csv/csv-to-excel`（新页） | 反方向；编码选择；值按文本写入，前导零保留（需实测） | `reverse: true` | `tools/office/index.tsx:59,478-500`，`tools/office/documents.worker.ts:58,125-133` |
 | `/en/tools/image-converter/png-to-jpg`（新页） | 透明区填白；动画 WebP 被拒 | `format: "image/jpeg"` | `tools/media/image-core.ts:30,70`，`tools/media/image-transform.tsx:70` |
 | `/en/tools/image-converter/webp-to-png`（新页） | 无损、保留透明；JPG 转 PNG 不会变透明 | `format: "image/png"` | `tools/media/image-core.ts:70`，`tools/media/image-transform.tsx:70,100-101` |
-| `/en/tools/image-compressor/jpeg`（新页） | 结果仍是 JPG，父页默认 WebP | `format: "image/jpeg"` | `tools/media/image-transform.tsx:70-71,99` |
-| `/en/tools/image-compressor/target-size`（新页） | 按目标 KB 压缩，父页只能手调质量 | 目标体积模式（下一轮定参数名） | 依赖下一轮实现；**功能上线前不发布** |
+| `/en/tools/image-compressor/target-size`（新页） | 按目标 KB 压缩，父页默认按质量压缩 | `sizeMode: "target"`，`targetValue`，`targetUnit` | seo/media-kb 的 `tools/media/image-transform.tsx:71-72`、`tools/media/target-size.ts:24-29`；**功能合入前不发布** |
 | `/en/tools/percent/percentage-change`（新页） | 变化率公式，涨跌不对称 | `mode: "change"` | `tools/local/core.ts:147`，`tools/local/calculation-tools.tsx:197` |
 | `/en/tools/percent/percent-off`（新页） | 折后价公式；含税需两步 | `mode: "decrease"` | `tools/local/core.ts:148`，`tools/local/calculation-tools.tsx:199` |
 | `/en/tools/date/add-days`（新页） | 日期推算；月底落到目标月最后一天 | `mode: "dateShift"`，`period: "days"` | `tools/local/core.ts:107-117`，`tools/local/calculation-tools.tsx:81,85,95` |
@@ -447,6 +457,7 @@
 | webp to jpg | `/en/tools/image-converter/png-to-jpg#webp-to-jpg`（新页内小节） | 与 png-to-jpg 预设相同 |
 | jpg to png | `/en/tools/image-converter/webp-to-png#jpg-to-png`（新页内小节） | 与 webp-to-png 预设相同 |
 | compress png | `/en/tools/image-compressor#png` | 保持 PNG 的有损压缩做不到，只能如实说明 |
+| compress jpeg / compress jpg | `/en/tools/image-compressor#jpeg` | 和 png-to-jpg 走同一条 JPEG 编码路径，只差默认质量和文件名后缀，独有的事实太少（见 C14） |
 | compress image to 50kb / 100kb / 200kb / 1mb | 只建一个 `/en/tools/image-compressor/target-size`（新页） | 每个数字一页就是模板换词的薄页 |
 | resize image to 1920x1080 / 3000x3000 | `/en/tools/image-resize` | 只换数字，模板换词 |
 | resize image to 100kb | `/en/tools/image-resize#file-size` → 链到 target-size | 实际是体积意图 |
@@ -490,11 +501,11 @@
 
 ### media（`tools/media`）
 - 工具主页（4）：
-  - `/en/tools/image-compressor` — `Compress Images Without Uploading Them · XiaoMo Toolbox` / H1 `Compress Images in Your Browser`；锚点 `#png`
+  - `/en/tools/image-compressor` — `Compress Images Without Uploading Them · XiaoMo Toolbox` / H1 `Compress Images in Your Browser`；锚点 `#png`、`#jpeg`
   - `/en/tools/image-converter` — `Convert Images to JPG, PNG or WebP · XiaoMo Toolbox` / H1 `Convert Images to JPG, PNG or WebP`；锚点 `#to-webp`
   - `/en/tools/image-resize` — `Resize Images by Pixels or Percent · XiaoMo Toolbox` / H1 `Resize Images`；锚点 `#percent`、`#file-size`
   - `/en/tools/qr-generator` — `QR Code Generator: No Sign-Up, No Expiry · XiaoMo Toolbox` / H1 `Create a QR Code`
-- 长尾页（4）：`/en/tools/image-converter/png-to-jpg`（新页，含 `#webp-to-jpg`）、`/en/tools/image-converter/webp-to-png`（新页，含 `#jpg-to-png`）、`/en/tools/image-compressor/jpeg`（新页）、`/en/tools/image-compressor/target-size`（新页，等“压缩到指定 KB”实现并测试通过后再发布）
+- 长尾页（3）：`/en/tools/image-converter/png-to-jpg`（新页，含 `#webp-to-jpg`）、`/en/tools/image-converter/webp-to-png`（新页，含 `#jpg-to-png`）、`/en/tools/image-compressor/target-size`（新页，等“压缩到指定 KB”合入并测试通过后再发布）。压缩器不建 `jpeg` 变体页，改写压缩器页的 `#jpeg` 小节。
 - 新能力：图片压缩器加“压缩到指定 KB”（任务约定，下一轮实现）
 - 不动：`image-crop`、`image-watermark`、`color-picker`、`qr-reader`
 
@@ -507,7 +518,7 @@
 - 长尾页（5）：`/en/tools/percent/percentage-change`（新页）、`/en/tools/percent/percent-off`（新页）、`/en/tools/date/add-days`（新页）、`/en/tools/units/fahrenheit-to-celsius`（新页）、`/en/tools/units/gallons-to-liters`（新页）
 - 计算类长尾页上线前确认继承父页的广告与统计范围（`site.ts:53-56`）。
 
-合计：重点工具主页 14 个，长尾新页 11 个（其中 `target-size` 依赖新功能，可先建 10 个）。
+合计：重点工具主页 14 个，长尾新页 10 个（其中 `target-size` 依赖新功能，可先建 9 个）。
 
 ## 8. 本文自查方法
 

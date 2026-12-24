@@ -198,6 +198,9 @@ test("lastmod dates come from the manifest and variant pages are linked, never o
 
 test("home and category copy overrides apply per language and keep defaults when empty", async () => {
   const { pageCopy } = await import("../../app/locales/meta.ts");
+  // Start from empty English copy, then put the real copy back afterwards.
+  const saved = { ...pageCopy.en };
+  for (const k of Object.keys(saved)) delete pageCopy.en[k];
   const before = resolvePage("/en"),
     cat = resolvePage("/en/category/image");
   assert.equal(before.title, "All tools");
@@ -227,6 +230,7 @@ test("home and category copy overrides apply per language and keep defaults when
   } finally {
     for (const k of ["homeTitle", "homeH1", "homeIntro", "categories"])
       delete pageCopy.en[k];
+    Object.assign(pageCopy.en, saved);
   }
 });
 
