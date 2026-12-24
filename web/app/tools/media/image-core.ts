@@ -1,6 +1,7 @@
 import { canvasBlob, clearCanvas, extensions, makeCanvas, whiteBackground, withImage, type ImageFormat } from "./canvas";
 import { archiveName, baseName, binaryBlob } from "./shared";
 import type { ImageMessage } from "./image-messages";
+import { fitToTarget } from "./target-size";
 
 export class ImageError extends Error {
   constructor(readonly key: ImageMessage) {
@@ -10,7 +11,16 @@ export class ImageError extends Error {
 
 export type Size = { width: number; height: number };
 export type Source = Size & { file: File; blob: Blob; format: ImageFormat };
-export type Result = { blob: Blob; name: string; size?: Size; text?: string };
+/** What a target-size run measured. `bytes` is the size of the delivered blob, or of the smallest attempt on a miss. */
+export type TargetReport = { target: number; sourceBytes: number; bytes: number; quality: number; size: Size;
+  resized: boolean; alreadyUnder: boolean };
+export type Result = { blob: Blob; name: string; size?: Size; text?: string; target?: TargetReport };
+
+export class TargetMissed extends ImageError {
+  constructor(readonly report: TargetReport) {
+    super("targetMissed");
+  }
+}
 
 export const imageTypes = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
 export const positions = ["topLeft", "topRight", "center", "bottomLeft", "bottomRight"] as const;
@@ -77,6 +87,42 @@ export async function renderImage(
   } finally {
     clearCanvas(canvas);
   }
+}
+
+/** Encodes `source` as JPEG or WebP no larger than `target` bytes; throws TargetMissed when that is impossible. */
+export function compressToTarget(source: Source, format: "image/jpeg" | "image/webp", target: number, suffix: string,
+  signal?: AbortSignal): Promise<Result> {
+  return withSource(source, async (image) => {
+    let drawn: { canvas: HTMLCanvasElement; size: Size } | undefined;
+    try {
+      const fit = await fitToTarget({
+        target, size: source, sourceBytes: source.file.size, signal,
+        encode: async (quality, size) => {
+          // Yield between encodes so progress paints and Cancel stays responsive on large images.
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (drawn?.size.width !== size.width || drawn.size.height !== size.height) {
+            if (drawn) clearCanvas(drawn.canvas);
+            drawn = undefined;
+            const { canvas, context } = makeCanvas(size.width, size.height);
+            drawn = { canvas, size };
+            if (format === "image/jpeg") whiteBackground(context);
+            context.imageSmoothingQuality = "high";
+            context.drawImage(image, 0, 0, size.width, size.height);
+          }
+          return canvasBlob(drawn.canvas, format, quality / 100).catch(() => {
+            throw new ImageError("encode");
+          });
+        },
+      });
+      const report = { target, sourceBytes: source.file.size, bytes: fit.bytes, quality: fit.quality, size: fit.size,
+        resized: fit.resized, alreadyUnder: fit.alreadyUnder };
+      if (!fit.reached) throw new TargetMissed(report);
+      return { blob: fit.output, name: `${baseName(source.file.name)}${suffix}.${extensions[format]}`, size: fit.size,
+        target: report };
+    } finally {
+      if (drawn) clearCanvas(drawn.canvas);
+    }
+  });
 }
 
 export function rotatedSize(size: Size, angle: number): Size {

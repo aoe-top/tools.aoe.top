@@ -1,11 +1,12 @@
 import { Download, FileImage, ImagePlus, Settings2, ShieldCheck, X } from "lucide-react";
 import { cloneElement, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { extensions, imageFormats, type ImageFormat } from "./canvas";
-import { ImageError, imageTypes, inspect, packageResults, type Result, type Source } from "./image-core";
-import type { ImageMessage, ImageTranslate } from "./image-messages";
+import { ImageError, imageTypes, inspect, packageResults, TargetMissed, type Result, type Source, type TargetReport } from "./image-core";
+import { fill, type ImageMessage, type ImageTranslate } from "./image-messages";
 import { MediaError, useBlobUrl } from "./shared";
 
-export type Entry = { id: number; file: File; source?: Source; issue?: ImageMessage; result?: Result; failure?: ImageMessage };
+export type Entry = { id: number; file: File; source?: Source; issue?: ImageMessage; result?: Result; failure?: ImageMessage;
+  miss?: TargetReport };
 type Activity = { completed: number; total: number; packaging?: boolean };
 
 export function errorKey(error: unknown, fallback: ImageMessage = "invalidData"): ImageMessage {
@@ -71,12 +72,12 @@ export function useQueue(multiple: boolean) {
   }
 
   function clearResults() {
-    setFiles((current) => current.map((entry) => ({ ...entry, result: undefined, failure: undefined })));
+    setFiles((current) => current.map((entry) => ({ ...entry, result: undefined, failure: undefined, miss: undefined })));
     setArchive(undefined);
     setNotice(undefined);
   }
 
-  async function run(transform: (source: Source) => Promise<Result>) {
+  async function run(transform: (source: Source, signal: AbortSignal) => Promise<Result>) {
     const sources = files.filter((entry): entry is Entry & { source: Source } => Boolean(entry.source));
     if (!sources.length || inputTask.current || workTask.current) return;
     const controller = new AbortController();
@@ -89,10 +90,12 @@ export function useQueue(multiple: boolean) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         if (controller.signal.aborted) break;
         try {
-          const result = await transform(entry.source);
+          const result = await transform(entry.source, controller.signal);
           if (!controller.signal.aborted) update(entry.id, { result });
         } catch (error) {
-          if (!controller.signal.aborted) update(entry.id, { failure: errorKey(error) });
+          if (!controller.signal.aborted) {
+            update(entry.id, { failure: errorKey(error), miss: error instanceof TargetMissed ? error.report : undefined });
+          }
         }
         if (!controller.signal.aborted) setActivity({ completed: index + 1, total: sources.length });
       }
@@ -197,6 +200,22 @@ export function formatLabel(format: string) {
   return name?.toUpperCase() ?? "";
 }
 
+export function localeOf(lang: string) {
+  return lang === "jp" ? "ja" : lang;
+}
+
+/** Per-image summary of a target-size run, with exact byte counts. */
+export function targetLines(report: TargetReport, t: ImageTranslate, lang: string, reached = true) {
+  const number = new Intl.NumberFormat(localeOf(lang));
+  const size = `${report.size.width} × ${report.size.height}`;
+  const values = { bytes: number.format(report.bytes), quality: report.quality, size };
+  if (!reached) return [fill(t("targetMissed"), values)];
+  const lines = [`${fill(t("targetResult"), values)} · ${report.resized ? fill(t("targetResized"), values) : t("targetKept")}`];
+  if (report.alreadyUnder) lines.push(fill(t("targetAlready"), { bytes: number.format(report.sourceBytes) }));
+  if (report.alreadyUnder && report.bytes > report.sourceBytes) lines.push(t("targetLarger"));
+  return lines;
+}
+
 export function FileQueue({ queue, t, lang }: { queue: Queue; t: ImageTranslate; lang: string }) {
   if (!queue.files.length) return null;
   return <div className="xm-image-file-list">
@@ -215,7 +234,9 @@ export function FileQueue({ queue, t, lang }: { queue: Queue; t: ImageTranslate;
         {entry.result && <DownloadLink result={entry.result} t={t} compact />}
         <button className="xm-image-icon-button" type="button" disabled={queue.busy}
           aria-label={`${t("remove")} ${entry.file.name}`} onClick={() => queue.remove(entry.id)}><X size={18} /></button>
-        {(entry.issue || entry.failure) && <p className="xm-image-error" role="alert">{t((entry.issue ?? entry.failure)!)}</p>}
+        {entry.result?.target && targetLines(entry.result.target, t, lang).map((line) => <p key={line} className="xm-image-note">{line}</p>)}
+        {(entry.issue || entry.failure) && <p className="xm-image-error" role="alert">
+          {entry.miss ? targetLines(entry.miss, t, lang, false)[0] : t((entry.issue ?? entry.failure)!)}</p>}
       </li>)}
     </ul>
   </div>;
@@ -262,12 +283,13 @@ export function Range({ label, value, onChange, disabled, ends }: {
   </div>;
 }
 
-export function FormatField({ format, onChange, t, same }: {
+export function FormatField({ format, onChange, t, same, unavailable }: {
   format: ImageFormat | "original"; onChange: (value: ImageFormat | "original") => void; t: ImageTranslate; same?: boolean;
+  unavailable?: readonly ImageFormat[];
 }) {
   return <Field label={t("format")}><select value={format} onChange={(event) => onChange(event.currentTarget.value as ImageFormat | "original")}>
     {same && <option value="original">{t("sameFormat")}</option>}
-    {imageFormats.map((value) => <option key={value} value={value}>{formatLabel(value)}</option>)}
+    {imageFormats.map((value) => <option key={value} value={value} disabled={unavailable?.includes(value)}>{formatLabel(value)}</option>)}
   </select></Field>;
 }
 
