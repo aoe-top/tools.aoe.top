@@ -9,8 +9,9 @@ import {
 import { languages, locale } from "./registry";
 import "./styles.css";
 // Runs before hydration: theme first, then reserve ad space only for stored "all" consent
-// (never on ?q= search pages, which load no ads).
-const boot = `try{let t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches))}catch{}try{if(localStorage.getItem('consent')==='all'&&!new URLSearchParams(location.search).has('q'))document.documentElement.dataset.ads='1'}catch{}`;
+// (never on search pages, ?q= or a router query in history.state, which load no ads; this
+// matches `eligible` in components/privacy.tsx).
+const boot = `try{let t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches))}catch{}try{if(localStorage.getItem('consent')==='all'&&!new URLSearchParams(location.search).has('q')&&!history.state?.usr?.query)document.documentElement.dataset.ads='1'}catch{}`;
 export function Layout({ children }: { children: React.ReactNode }) {
   const lang = useLocation().pathname.split("/")[1];
   return (

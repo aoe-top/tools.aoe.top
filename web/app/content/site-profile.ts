@@ -3,7 +3,8 @@
 export const siteProfile = {
   /** Organization JSON-LD on each language home page. */
   organization: {
-    /** Defaults to the localized brand (XiaoMo Toolbox / 小莫工具箱). */
+    /** Empty: the English brand "XiaoMo Toolbox" is the name and the other localized brands go in
+     * alternateName, the same on every home page. A real name here goes first. */
     name: "",
     /** Official profiles of the site itself, e.g. a GitHub organization URL. */
     sameAs: [] as string[],

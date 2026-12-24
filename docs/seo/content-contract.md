@@ -184,7 +184,8 @@ track("download", { tool: id, format: "webp", from: "png", count: files.length, 
 - 事件：`tool_use`（开始处理）、`tool_success`（得到结果）、`download`、`copy`。
 - 字段只有 `tool`、`variant`、`format`、`from`、`count`、`size`。`clean()` 会丢掉其他字段和不合规的值。
 - 绝不传文件内容、文件名、密码、密钥、原文、结果或用户输入的网址。
-- 现在 `track()` 什么也不发。统计任务接入同意逻辑后才会发送，调用方不用改。
+- 用户选了“仅统计”或“全部允许”，并且本页真的加载了 GA，`track()` 才会发送。不加载 GA 的页面（PDF、图片、JSON、密码等）调用了也不会发出任何东西。
+- `format`、`from` 要以小写字母开头，`count` 按区间下限发送（0、1、2、6、21、101），`variant` 只取清单里有的变体。规则和 GA 后台设置见 `docs/seo/monetization.md` 第 2 节。
 
 ### related.ts
 
@@ -248,4 +249,4 @@ export const pageCopy = {
 
 修改前的 LCP 约 820 ms。`page` 包增加约 2.2 KB（gzip）。
 
-未解决：固定广告位在拿到配置和同意后才出现，会推开下方内容（`privacy.tsx`，本轮未改）。只影响允许广告的首页、分类页和计算类工具页。
+固定广告位：已存的同意是 `all` 时，`root.tsx` 的启动脚本让 `.ad-slot` 先预留广告高度（桌面 90px，手机 72px）；在本页第一次点“全部允许”时也马上预留。没有同意、配置请求失败或这个位置没有广告单元时，`.ad-slot` 不占空间。只涉及允许广告的首页、分类页和计算类工具页，细节见 `docs/seo/monetization.md` 第 3 节。

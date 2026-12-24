@@ -19,6 +19,8 @@ interface Settings {
 }
 interface Services {
   settings?: Settings;
+  /** /api/v1/config failed or returned no data: no ad will load, so slots stay empty. */
+  failed: boolean;
   ads: boolean;
   p: Page;
 }
@@ -80,7 +82,7 @@ export function Ad({ slot }: { slot: string }) {
   useEffect(() => {
     if (slot === "side") isWide(matchMedia("(min-width: 1520px)").matches);
   }, [slot]);
-  const { settings, ads, p } = useContext(Context)!,
+  const { settings, failed, ads, p } = useContext(Context)!,
     unit = settings?.adSlots?.[slot],
     ref = useRef<HTMLModElement>(null);
   const show = ads && (slot !== "side" || wide) && unit && /^\d+$/.test(unit);
@@ -106,7 +108,10 @@ export function Ad({ slot }: { slot: string }) {
   // found stored "all" consent; without it the box takes no space. The side slot is absolute.
   if (slot === "side" || !p.allowAds) return ad;
   return (
-    <div className="ad-slot" data-empty={settings && !show ? "" : undefined}>
+    <div
+      className="ad-slot"
+      data-empty={(settings || failed) && !show ? "" : undefined}
+    >
       {ad}
     </div>
   );
@@ -124,6 +129,7 @@ export function ServicesProvider({
       !new URLSearchParams(route.search).has("q") &&
       !route.state?.query;
   const [settings, set] = useState<Settings>(),
+    [failed, fail] = useState(false),
     [open, setOpen] = useState(false),
     [consent, choose] = useState(""),
     { t } = p;
@@ -132,7 +138,7 @@ export function ServicesProvider({
     fetch("/api/v1/config", { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!data) return;
+        if (!data) return fail(true);
         set(data);
         let choice = "";
         try {
@@ -146,7 +152,7 @@ export function ServicesProvider({
         )
           setOpen(true);
       })
-      .catch(() => {});
+      .catch(() => ctrl.signal.aborted || fail(true));
     return () => ctrl.abort();
   }, []);
   const ads = !!(
@@ -220,12 +226,16 @@ export function ServicesProvider({
     try {
       localStorage.setItem("consent", choice);
     } catch {}
+    // The first "all" on a page that can show ads holds the slot height now, as the boot script
+    // in root.tsx does on later loads, so the ad does not push the page when it fills or not.
+    if (choice === "all" && eligible)
+      document.documentElement.dataset.ads = "1";
     choose(choice);
     setOpen(false);
     if (consent && consent !== "none" && choice !== consent) location.reload();
   }
   return (
-    <Context.Provider value={{ settings, ads, p }}>
+    <Context.Provider value={{ settings, failed, ads, p }}>
       {children}
       <footer>
         <div className="wrap">
