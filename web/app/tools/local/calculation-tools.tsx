@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 import { validate, v1, v3, v4, v5, v6, v7 } from 'uuid';
 import { calculate } from './calculator';
 import { calendarDate, dateTime, DAY, decimal, displayNumber, fail, integer, percentage, randomIntegers, shiftDate, timestampDate, workdaysBetween } from './core';
+import { track } from '../../track';
 import { locale } from './i18n';
 import type { Message } from './i18n';
+import { choose } from './presets';
 import { Checkbox, Choice, CopyButton, Feedback, Output, Results, RunButton, Select, TextField, submit, useAction } from './workspace';
-import type { ToolProps } from './workspace';
+import type { CalcProps, ToolProps } from './workspace';
 
 const keypad = ['AC', '±', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '⌫', '='];
 
@@ -80,24 +82,32 @@ export function Calculator({ t }: ToolProps) {
 
 const periods = ['days', 'weeks', 'months', 'years'] as const;
 type Period = (typeof periods)[number];
+const dateModes = ['dateDifference', 'dateShift'] as const;
 
-export function DateCalculator({ t }: ToolProps) {
-  const [mode, setMode] = useState<'dateDifference' | 'dateShift'>('dateDifference');
+export function DateCalculator({ t, id, preset }: CalcProps) {
+  const [mode, setMode] = useState<(typeof dateModes)[number]>(choose(preset?.mode, dateModes) ?? 'dateDifference');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [offset, setOffset] = useState('1');
-  const [period, setPeriod] = useState<Period>('days');
+  const [period, setPeriod] = useState<Period>(choose(preset?.period, periods) ?? 'days');
   const action = useAction<readonly (readonly [Message, string])[]>();
   const shift = mode === 'dateShift';
+  const format = shift ? 'shift' : 'difference';
 
   function process() {
     void action.run(() => {
-      if (shift) return [['dateOnly', shiftDate(start, integer(offset, -4_000_000, 4_000_000), period)]];
-      const startDay = calendarDate(start);
-      const endDay = calendarDate(end);
-      const days = (endDay.getTime() - startDay.getTime()) / DAY;
-      return [['days', String(days)], ['weeks', displayNumber(days / 7)], ['workdays', String(workdaysBetween(startDay, endDay))]];
+      const rows = dates();
+      track('tool_success', { tool: id, format });
+      return rows;
     });
+  }
+
+  function dates(): readonly (readonly [Message, string])[] {
+    if (shift) return [['dateOnly', shiftDate(start, integer(offset, -4_000_000, 4_000_000), period)]];
+    const startDay = calendarDate(start);
+    const endDay = calendarDate(end);
+    const days = (endDay.getTime() - startDay.getTime()) / DAY;
+    return [['days', String(days)], ['weeks', displayNumber(days / 7)], ['workdays', String(workdaysBetween(startDay, endDay))]];
   }
 
   return <form noValidate className="xlocal-panel" onChange={action.reset} onSubmit={(event) => submit(event, process)}>
@@ -113,7 +123,8 @@ export function DateCalculator({ t }: ToolProps) {
     {!shift && <p className="xlocal-muted">{t('workdayRule')}</p>}
     <div className="xlocal-actions"><RunButton label={t('calculate')} /></div>
     <Feedback t={t} error={action.error} />
-    {action.result && <Results t={t} rows={action.result.map(([label, value]) => [t(label), value])} />}
+    {action.result && <Results t={t} rows={action.result.map(([label, value]) => [t(label), value])}
+      onCopy={() => track('copy', { tool: id, format })} />}
   </form>;
 }
 
@@ -198,9 +209,10 @@ const percentModes = {
   increase: ['percentIncrease', 'initial', 'percentage'],
   decrease: ['percentDecrease', 'initial', 'percentage'],
 } as const;
+const percentModeIds = Object.keys(percentModes) as (keyof typeof percentModes)[];
 
-export function Percent({ t }: ToolProps) {
-  const [mode, setMode] = useState<keyof typeof percentModes>('of');
+export function Percent({ t, id, preset }: CalcProps) {
+  const [mode, setMode] = useState<keyof typeof percentModes>(choose(preset?.mode, percentModeIds) ?? 'of');
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
   const action = useAction();
@@ -209,6 +221,7 @@ export function Percent({ t }: ToolProps) {
   function process() {
     void action.run(() => {
       const result = displayNumber(percentage(mode, decimal(first), decimal(second)));
+      track('tool_success', { tool: id, format: mode });
       return mode === 'change' || mode === 'ratio' ? `${result}%` : result;
     });
   }
@@ -226,7 +239,8 @@ export function Percent({ t }: ToolProps) {
     </div>
     <div className="xlocal-actions"><RunButton label={t('calculate')} /></div>
     <Feedback t={t} error={action.error} />
-    {action.result !== undefined && <Results t={t} rows={[[t('result'), action.result]]} />}
+    {action.result !== undefined && <Results t={t} rows={[[t('result'), action.result]]}
+      onCopy={() => track('copy', { tool: id, format: mode })} />}
   </form>;
 }
 

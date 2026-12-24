@@ -1,10 +1,13 @@
 import { Check, Copy } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
+import type { Preset } from '../../content/types';
 import { ToolProblem } from './core';
 import type { Message, Translate } from './i18n';
 
 export type ToolProps = { t: Translate; lang: string };
+/** Calculate tools also get their registry id (for track()) and a variant-page preset (see presets.ts). */
+export type CalcProps = ToolProps & { id: string; preset?: Preset };
 
 export function useAction<T = string>() {
   const version = useRef(0);
@@ -91,7 +94,7 @@ export function Checkbox({ label, checked, onChange }: { label: string; checked:
   </label>;
 }
 
-export function CopyButton({ value, t, label }: { value: string | undefined; t: Translate; label?: string }) {
+export function CopyButton({ value, t, label, onCopy }: { value: string | undefined; t: Translate; label?: string; onCopy?: () => void }) {
   const [status, setStatus] = useState<'copied' | 'copyError'>();
   const revision = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -110,6 +113,7 @@ export function CopyButton({ value, t, label }: { value: string | undefined; t: 
     try {
       await navigator.clipboard.writeText(value);
       feedback = 'copied';
+      onCopy?.();
     } catch {
       feedback = 'copyError';
     }
@@ -158,11 +162,11 @@ export function Output({ value, t, label, masked, actions }: {
   </div>;
 }
 
-export function Results({ rows, t }: { rows: readonly (readonly [string, string])[]; t: Translate }) {
+export function Results({ rows, t, onCopy }: { rows: readonly (readonly [string, string])[]; t: Translate; onCopy?: () => void }) {
   return <dl className="xlocal-results">
     {rows.map(([label, value]) => <div key={label} className="xlocal-result-row">
       <dt>{label}</dt>
-      <dd><code>{value}</code><CopyButton t={t} value={value} label={`${t('copy')} ${label}`} /></dd>
+      <dd><code>{value}</code><CopyButton t={t} value={value} label={`${t('copy')} ${label}`} onCopy={onCopy} /></dd>
     </div>)}
   </dl>;
 }

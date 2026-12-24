@@ -1,5 +1,6 @@
 import { Braces, Check, Clipboard, Download, FileUp, LockKeyhole, Play, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { sizeBucket, track, type TrackEvent } from "../../track";
 import { getTranslator, type Message } from "./messages";
 import { defaults, displayLimit, examples, getLang, inputLimit, isToolId, locales,
   type Action, type Job, type Options, type Reply, type Result, type ToolId } from "./model";
@@ -100,6 +101,10 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
   const regexReplace = id === "regex" && options.regexMode === "replace";
   const wordCount = id === "word-count";
   const live = id === "regex" || markdown || wordCount;
+  // Events go out for the JSON formatter only, with the input size bucket and never the text.
+  const send = useCallback((event: TrackEvent, size?: number) => {
+    if (json) track(event, { tool: id, format: "json", size: size === undefined ? undefined : sizeBucket(size) });
+  }, [id, json]);
 
   const cancel = useCallback(() => {
     if (autoRun.current !== null) {
@@ -138,8 +143,10 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
         if (active.current?.worker !== worker) return;
         cancel();
         setRunning(false);
-        if ("result" in reply) setResult(reply.result);
-        else setFailure(reply);
+        if ("result" in reply) {
+          setResult(reply.result);
+          send("tool_success", new Blob([source]).size);
+        } else setFailure(reply);
       }
       const timeout = setTimeout(() => finish({ issue: "timeout" }), 4000);
       active.current = { worker, timeout };
@@ -153,7 +160,7 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
       setRunning(false);
       setFailure({ issue: "workerError" });
     }
-  }, [cancel, id, locale, options, other, source]);
+  }, [cancel, id, locale, options, other, send, source]);
 
   useEffect(() => {
     if (!live || (id === "regex" ? !options.pattern : !source)) return;
@@ -212,6 +219,7 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
     if (copyTimer.current !== null) clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(value);
+      send("copy");
       if (revision.current !== currentRevision) return;
       setClipboard("copied");
       copyTimer.current = setTimeout(() => setClipboard(undefined), 2200);
@@ -274,7 +282,10 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
         onChange={(value) => edit("other", value)} clear={() => edit("other", "")} openFile={openFile} t={t} />
         : !wordCount && <Pane title={t("output")} actions={<>
           <EditButton icon={<Clipboard aria-hidden />} disabled={output === undefined} onClick={() => void copy(output ?? "")}>{t("copy")}</EditButton>
-          <EditButton icon={<Download aria-hidden />} disabled={output === undefined} onClick={() => saveFile(output ?? "", id + "." + ext)}>{t("download")}</EditButton>
+          <EditButton icon={<Download aria-hidden />} disabled={output === undefined} onClick={() => {
+            saveFile(output ?? "", id + "." + ext);
+            send("download");
+          }}>{t("download")}</EditButton>
           {markdown && <EditButton icon={<Download aria-hidden />} disabled={result?.plainText === undefined}
             onClick={() => saveFile(result?.plainText ?? "", "markdown.txt")}>{t("downloadText")}</EditButton>}
         </>} footer={hasView ? <div className="xm-edit-actions">
