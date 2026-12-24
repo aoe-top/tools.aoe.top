@@ -12,6 +12,14 @@ for (const [width, height, scheme] of [
     viewport: { width, height },
     colorScheme: scheme,
   });
+  // Cumulative layout shift without user input, printed per page.
+  await page.addInitScript(() => {
+    window.__cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        if (!e.hadRecentInput) window.__cls += e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
   page.on("pageerror", (e) => console.error(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") console.error(m.text().slice(0, 260));
@@ -31,6 +39,8 @@ for (const [width, height, scheme] of [
       await page.title(),
       await page.locator(".card").count(),
       await page.evaluate(() => document.body.scrollWidth),
+      "cls",
+      await page.evaluate(() => window.__cls.toFixed(4)),
     );
   }
   await page.close();

@@ -15,6 +15,7 @@ import { categories, groups, ids, popular, locale } from "../registry";
 import { results, sceneKeys, type Page } from "../site";
 import { short } from "../locales/short";
 import { Ad } from "./privacy";
+import type { VariantLink } from "../content/load";
 export type Visit = { id: string; time: number };
 export type DirectoryProps = {
   p: Page;
@@ -22,6 +23,8 @@ export type DirectoryProps = {
   toggle: (id: string) => void;
   recent: Visit[];
   changeRecent: (a: Visit[]) => void;
+  /** Variant pages of this category, from the loader. */
+  links?: VariantLink[];
 };
 export function Crumbs({ p }: { p: Page }) {
   return (
@@ -34,7 +37,13 @@ export function Crumbs({ p }: { p: Page }) {
           <ChevronRight size={14} />
         </>
       )}
-      <span>{p.title}</span>
+      {p.variant && (
+        <>
+          <a href={p.base + "/tools/" + p.id}>{p.name(p.id)}</a>
+          <ChevronRight size={14} />
+        </>
+      )}
+      <span>{p.crumb}</span>
     </nav>
   );
 }
@@ -348,15 +357,14 @@ export default function Directory(props: DirectoryProps) {
               <span className="ic">
                 <Icon id={cat} size={24} />
               </span>
-              <h1>{p.title}</h1>
+              <h1>{p.heading}</h1>
               <span className="count">{groups[cat].length}</span>
             </div>
           </div>
+          {p.intro && <p className="lede">{p.intro}</p>}
         </>
       ) : (
-        <h1 className="sr-only">
-          {t.brand} · {t.home}
-        </h1>
+        <h1 className="sr-only">{p.heading}</h1>
       )}
       <div key="search" className={cat ? "" : "hero"}>
         {search}
@@ -443,6 +451,23 @@ export default function Directory(props: DirectoryProps) {
             {!cat && k === "network" && <Ad slot="feed" />}
           </section>
         ))
+      )}
+      {!searching && !scoped && !!props.links?.length && (
+        <section className="block">
+          <h2 className="heading">{t.tasks}</h2>
+          <div className="row flow map">
+            {props.links.map((v) => (
+              <a key={v.href} href={v.href}>
+                {v.name}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+      {!cat && !searching && !scoped && p.intro && (
+        <section className="block">
+          <p className="lede">{p.intro}</p>
+        </section>
       )}
       {cat && <Ad slot="bottom" />}
     </>

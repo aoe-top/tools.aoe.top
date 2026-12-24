@@ -1,5 +1,9 @@
-import { groups, ids, languages } from "../registry";
-import type { Page } from "../site";
+import { ids, languages } from "../registry";
+import { faqList, type Page } from "../site";
+import { relatedTo } from "../related";
+import { siteProfile } from "../content/site-profile";
+import type { Article as Body } from "../content/types";
+import type { PageData } from "../content/load";
 const examples = [
   "20 · A–Z · a–z · 0–9 · !@#",
   "AES-GCM · UTF-8 → Base64",
@@ -85,6 +89,9 @@ export function Info({ p }: { p: Page }) {
       )}
       {p.section === "about" && (
         <>
+          {siteProfile.author.name && siteProfile.author.bio[p.lang] && (
+            <p>{siteProfile.author.bio[p.lang]}</p>
+          )}
           <p>{p.t.online}</p>
           <a className="link" href={p.base + "/sitemap"}>
             {p.t.sitemap}
@@ -94,43 +101,126 @@ export function Info({ p }: { p: Page }) {
     </article>
   );
 }
-export function Guide({
-  p,
-  copy,
-}: {
-  p: Page;
-  copy: { steps: string; question: string; answer: string } | null;
-}) {
-  const { id, t, cat } = p,
-    related = groups[cat].filter((key) => key !== id).slice(0, 5);
+function List({ title, items }: { title: string; items?: readonly string[] }) {
+  return items?.length ? (
+    <>
+      <h2>{title}</h2>
+      <ul className="points">
+        {items.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </>
+  ) : null;
+}
+// A long-form body replaces the short guide's steps, so the page has one "How to use".
+// The short guide's question and the data question move into the FAQ list (see faqList).
+function Article({ p, a, data }: { p: Page; a: Body; data: PageData | null }) {
+  const { t, id, updated } = p,
+    author = siteProfile.author;
   return (
-    <div className="info">
-      <section>
-        <h2>{t.help}</h2>
-        <p>{copy?.steps || p.description}</p>
+    <section className="article">
+      <p>{a.intro}</p>
+      <h2>{t.help}</h2>
+      <ol className="points">
+        {a.steps.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ol>
+      {!a.examples?.length && !p.variant && (
         <code className="guide">
           {t.example}　{examples[ids.indexOf(id)]}
         </code>
-        {copy && (
-          <details open>
-            <summary>{copy.question}</summary>
-            <p>{copy.answer}</p>
-          </details>
-        )}
-        <details>
-          <summary>{t.faq}</summary>
-          <p>{["ip", "whois"].includes(id) ? t.online : t.local}</p>
+      )}
+      <List title={t.useCases} items={a.useCases} />
+      <List title={t.examples} items={a.examples} />
+      {a.sections?.map((s) => (
+        <div key={s.heading}>
+          <h2>{s.heading}</h2>
+          {s.body.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+        </div>
+      ))}
+      <List title={t.limits} items={a.limits} />
+      <h2>{t.faqs}</h2>
+      {faqList(p, data).map(({ q, a }, i) => (
+        <details key={q} open={i === 0}>
+          <summary>{q}</summary>
+          <p>{a}</p>
         </details>
-      </section>
+      ))}
+      {updated && (
+        <p className="byline">
+          {t.updated} <time dateTime={updated}>{updated}</time>
+          {author.name && (
+            <>
+              {" · "}
+              {t.author}{" "}
+              <a className="link" href={author.url || p.base + "/about"}>
+                {author.name}
+              </a>
+            </>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+export function Guide({ p, data }: { p: Page; data: PageData | null }) {
+  const { id, t, variant } = p,
+    copy = data?.guide,
+    article = data?.article,
+    links = data?.links ?? [];
+  return (
+    <div className="info">
+      {article ? (
+        <Article p={p} a={article} data={data} />
+      ) : (
+        <section>
+          <h2>{t.help}</h2>
+          <p>{copy?.steps || p.description}</p>
+          <code className="guide">
+            {t.example}　{examples[ids.indexOf(id)]}
+          </code>
+          {copy?.question && (
+            <details open>
+              <summary>{copy.question}</summary>
+              <p>{copy.answer}</p>
+            </details>
+          )}
+          <details>
+            <summary>{t.faq}</summary>
+            <p>{["ip", "whois"].includes(id) ? t.online : t.local}</p>
+          </details>
+        </section>
+      )}
       <section>
         <h2>{t.related}</h2>
         <div className="row">
-          {related.map((k) => (
+          {relatedTo(id).map((k) => (
             <a key={k} className="chip" href={`${p.base}/tools/${k}`}>
               {p.name(k)}
             </a>
           ))}
         </div>
+        {(variant || links.length > 0) && (
+          <>
+            <h2>{t.tasks}</h2>
+            <div className="row">
+              {variant && (
+                <a className="chip" href={`${p.base}/tools/${id}`}>
+                  {p.name(id)}
+                </a>
+              )}
+              {links.map((v) => (
+                <a key={v.href} className="chip" href={v.href}>
+                  {v.name}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

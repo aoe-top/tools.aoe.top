@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium } from "playwright";
-import { ids, languages, groups, paths } from "../app/registry.ts";
+import {
+  audiences,
+  ids,
+  languages,
+  groups,
+  pageLangs,
+  paths,
+  variantPaths,
+} from "../app/registry.ts";
+import { labels } from "../app/locales/ui.ts";
 import { catalog } from "../app/locales/catalog.ts";
+import { loadArticle } from "../app/content/load.ts";
 import {
   parseAddress,
   calculateSubnet,
@@ -10,15 +20,18 @@ import {
 } from "../app/tools/network/model.ts";
 const base = process.env.BASE_URL || "http://127.0.0.1:8080";
 const publicPage = async (path) => fetch(base + path, { redirect: "manual" });
-test("670 static pages, 640 public links and consistent translations", async () => {
+// Counts follow the registry, so adding tools or variant pages needs no test edits.
+const publicPaths = paths.filter((p) => !/\/(404|recent|favorites)$/.test(p));
+const workCards = new Set(audiences[0].flatMap((k) => groups[k] || [k])).size;
+test(`${paths.length} static pages, ${publicPaths.length} public links and consistent translations`, async () => {
   const urls = new Set();
   for (const lang of Object.keys(languages)) {
-    assert.equal(catalog[lang].length, 52);
+    assert.equal(catalog[lang].length, ids.length);
     const map = await (await publicPage(`/sitemap-${lang}.xml`)).text();
     for (const [, url] of map.matchAll(/<loc>(.*?)<\/loc>/g))
       urls.add(new URL(url).pathname);
   }
-  assert.equal(urls.size, 640);
+  assert.equal(urls.size, publicPaths.length);
   let index = 0;
   await Promise.all(
     Array.from({ length: 8 }, async () => {
@@ -28,7 +41,11 @@ test("670 static pages, 640 public links and consistent translations", async () 
         assert.equal(r.status, path.endsWith("/404") ? 404 : 200, path);
         const html = await r.text();
         assert.equal((html.match(/<h1\b/g) || []).length, 1, path);
-        assert.equal((html.match(/hreflang=/gi) || []).length, 11);
+        assert.equal(
+          (html.match(/hreflang=/gi) || []).length,
+          pageLangs(path).length + 1,
+          path,
+        );
         assert.equal(!html.includes("noindex"), urls.has(path), path);
         assert.ok(html.includes("application/ld+json"));
         assert.ok(html.includes('rel="canonical"'));
@@ -99,10 +116,10 @@ test("search, direct links, categories, keyboard and saved history", async () =>
   assert.equal(await p.locator(".card").count(), 1);
   await open(p, "/zh?scene=work");
   await p.waitForSelector('.chip[aria-pressed=true]:has-text("办公")');
-  assert.equal(await p.locator(".card").count(), 28);
+  assert.equal(await p.locator(".card").count(), workCards);
   await p.locator(".chip").first().click();
   await p.waitForSelector(".tray");
-  assert.equal(await p.locator(".card").count(), 52);
+  assert.equal(await p.locator(".card").count(), ids.length);
   await p.keyboard.press("Control+k");
   await p.keyboard.type("mmscq");
   await p.waitForSelector("#card-password");
@@ -162,12 +179,12 @@ test("10 languages, OS and manual theme, local preferences in multiple tabs", as
         await p.evaluate(() => document.body.scrollWidth <= innerWidth),
         `${lang} ${width}`,
       );
-      assert.equal(await p.locator(".card").count(), 52);
+      assert.equal(await p.locator(".card").count(), ids.length);
     }
   }
   await ctx.close();
 });
-test("all 52 working panels fit desktop and mobile, light and dark", async () => {
+test(`all ${ids.length} working panels fit desktop and mobile, light and dark`, async () => {
   const p = await tab();
   for (const [i, id] of ids.entries()) {
     await open(p, "/zh/tools/" + id);
@@ -176,7 +193,10 @@ test("all 52 working panels fit desktop and mobile, light and dark", async () =>
         state: "attached",
       })
       .catch(() => assert.fail("Panel not loaded: " + id));
-    assert.equal(await p.locator("h1").first().innerText(), catalog.zh[i][0]);
+    assert.equal(
+      await p.locator("h1").first().innerText(),
+      (await loadArticle("zh", id))?.h1 || catalog.zh[i][0],
+    );
     for (const [width, scheme] of [
       [1360, "light"],
       [375, "dark"],
@@ -188,6 +208,24 @@ test("all 52 working panels fit desktop and mobile, light and dark", async () =>
         id + " at " + width,
       );
     }
+  }
+  await p.close();
+});
+test("variant pages load their tool and switch language to the parent tool", async () => {
+  const p = await tab();
+  for (const path of variantPaths) {
+    const [, lang, , tool] = path.split("/");
+    await open(p, path);
+    await p.waitForSelector(".workspace :is(input,textarea,button,select)", {
+      state: "attached",
+    });
+    const other = Object.keys(languages).find(
+      (l) => !pageLangs(path).includes(l),
+    );
+    if (!other) continue;
+    await p.locator(`[aria-label="${labels(lang).lang}"]`).click();
+    await p.getByRole("menuitem", { name: languages[other] }).click();
+    await p.waitForURL(`**/${other}/tools/${tool}`);
   }
   await p.close();
 });

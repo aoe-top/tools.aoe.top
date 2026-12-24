@@ -1,3 +1,5 @@
+import { entries } from "./content/index.ts";
+export { entries, fixture } from "./content/index.ts";
 export const languages: Record<string, string> = {
   zh: "简体中文",
   en: "English",
@@ -88,14 +90,41 @@ export const sections = [
   "sitemap",
   "404",
 ];
-export const paths = Object.keys(languages).flatMap((l) =>
-  [
-    "",
-    ...sections.map((p) => "/" + p),
-    ...categories.map((c) => "/category/" + c),
-    ...ids.map((id) => "/tools/" + id),
-  ].map((p) => "/" + l + p),
+// Long-tail pages /{lang}/tools/{tool}/{variant} come from the content manifests. They are not
+// tools: they stay out of ids and groups, and favorites and history record the parent tool.
+export const variants = entries.filter((e) => e.variant);
+export const variantPaths = variants.flatMap((e) =>
+  e.langs.map((l) => `/${l}/tools/${e.tool}/${e.variant}`),
 );
+export const paths = [
+  ...Object.keys(languages).flatMap((l) =>
+    [
+      "",
+      ...sections.map((p) => "/" + p),
+      ...categories.map((c) => "/category/" + c),
+      ...ids.map((id) => "/tools/" + id),
+    ].map((p) => "/" + l + p),
+  ),
+  ...variantPaths,
+];
+/** The manifest row of a tool page (variant "") or of a variant page. */
+export function entryOf(tool: string, variant = "") {
+  return entries.find((e) => e.tool === tool && (e.variant ?? "") === variant);
+}
+function pageEntry(path: string) {
+  const [, lang, part, tool = "", variant = ""] = path.split("/");
+  const e = part === "tools" ? entryOf(tool, variant) : undefined;
+  return e?.langs.includes(lang) ? e : undefined;
+}
+/** Languages a page exists in. Variant pages use their manifest; every other page has all ten. */
+export function pageLangs(path: string): readonly string[] {
+  const e = pageEntry(path);
+  return e?.variant ? e.langs : Object.keys(languages);
+}
+/** Date of the last real content change of this exact URL, or "" when there is none on record. */
+export function updatedAt(path: string) {
+  return pageEntry(path)?.updated ?? "";
+}
 export function categoryOf(id: string) {
   return categories.find((k) => groups[k].includes(id))!;
 }

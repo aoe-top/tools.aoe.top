@@ -1,4 +1,4 @@
-import { languages } from "../registry";
+import { languages } from "../registry.ts";
 const words = {
   brand:
     "小莫工具箱|XiaoMo Toolbox|小莫ツールボックス|샤오모 도구함|XiaoMo Toolbox|XiaoMo Toolbox|XiaoMo Toolbox|XiaoMo Toolbox|XiaoMo Toolbox|XiaoMo Toolbox",
@@ -87,6 +87,19 @@ const words = {
     "正在加载…|Loading…|読み込み中…|로딩 중…|Cargando…|Chargement…|Laden…|Carregando…|Загрузка…|Caricamento…",
   error:
     "加载失败，请刷新重试|Could not load. Reload to retry.|再読み込みしてください。|새로 고침 후 다시 시도하세요.|Error. Recarga la página.|Échec. Rechargez la page.|Laden fehlgeschlagen. Bitte neu laden.|Falha. Recarregue a página.|Ошибка загрузки. Обновите страницу.|Errore. Ricarica la pagina.",
+  useCases:
+    "适用场景|Use cases|主な用途|활용 사례|Casos de uso|Cas d’usage|Anwendungsfälle|Casos de uso|Где пригодится|Casi d’uso",
+  examples:
+    "示例|Examples|例|예시|Ejemplos|Exemples|Beispiele|Exemplos|Примеры|Esempi",
+  limits:
+    "限制|Limitations|制限事項|제한 사항|Limitaciones|Limites|Einschränkungen|Limitações|Ограничения|Limitazioni",
+  faqs: "常见问题|FAQ|よくある質問|자주 묻는 질문|Preguntas frecuentes|Questions fréquentes|Häufige Fragen|Perguntas frequentes|Частые вопросы|Domande frequenti",
+  tasks:
+    "常见用法|Common tasks|よくある使い方|자주 하는 작업|Tareas habituales|Usages courants|Häufige Aufgaben|Tarefas comuns|Частые задачи|Usi comuni",
+  updated:
+    "更新于|Updated|更新日|업데이트|Actualizado|Mis à jour|Aktualisiert|Atualizado|Обновлено|Aggiornato",
+  author:
+    "作者|Written by|執筆|작성자|Escrito por|Rédigé par|Verfasst von|Escrito por|Автор|Scritto da",
   ad: "广告|Advertisement|広告|광고|Anuncio|Publicité|Anzeige|Publicidade|Реклама|Pubblicità",
   preferences:
     "隐私设置|Privacy settings|プライバシー設定|개인정보 설정|Ajustes de privacidad|Paramètres de confidentialité|Datenschutzoptionen|Configurações de privacidade|Настройки приватности|Impostazioni privacy",

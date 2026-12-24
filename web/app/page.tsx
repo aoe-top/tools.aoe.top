@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from "react";
 import {
   useLoaderData,
   useLocation,
@@ -7,7 +14,7 @@ import {
 } from "react-router";
 import { ChevronDown, Globe, Moon, Sun } from "lucide-react";
 import { languages, ids, groups, categories } from "./registry";
-import { metadata, resolvePage, type Page } from "./site";
+import { metadata, resolvePage, switchPath, type Page } from "./site";
 import { Dropdown } from "./components/ui/dropdown-menu";
 import Directory, {
   Crumbs,
@@ -19,20 +26,21 @@ import Directory, {
 import { Icon } from "./icons";
 import { Ad, ServicesProvider } from "./components/privacy";
 import { Guide, Info } from "./components/content";
-import { guide } from "./locales/guides";
-// Only ship the current tool's localized instructions to each prerendered page.
+import { pageData, type PageData } from "./content/load";
+import type { Preset } from "./content/types";
+// Only ship the current page's guide, long-form body and variant links to each prerendered page.
 export function loader({ request }: LoaderFunctionArgs) {
-  const p = resolvePage(new URL(request.url).pathname);
-  return p.id ? guide(p.id, p.lang) : null;
+  return pageData(resolvePage(new URL(request.url).pathname));
 }
 export function shouldRevalidate() {
   return false;
 }
 
-export const meta: MetaFunction = ({ location }) =>
-  metadata(location.pathname, location.search);
+export const meta: MetaFunction<typeof loader> = ({ location, loaderData }) =>
+  metadata(location.pathname, location.search, loaderData);
+// Tool modules receive `preset` on variant pages; each module decides which keys it reads.
 const modules = import.meta.glob<{
-  default: ComponentType<{ lang: string; id: string }>;
+  default: ComponentType<{ lang: string; id: string; preset?: Preset }>;
 }>("./tools/*/index.tsx");
 const tools = Object.fromEntries(
   Object.entries(modules).map(([path, load]) => [
@@ -40,10 +48,65 @@ const tools = Object.fromEntries(
     lazy(load),
   ]),
 );
-function Tool(props: DirectoryProps) {
-  const guideText = useLoaderData<typeof loader>();
-  const { p } = props,
-    { t, lang, id, cat } = p,
+// Mounted workspace height in px (en, wider than 950px / 950px and narrower), so the loading
+// placeholder holds the space and the text below does not move when the tool appears.
+const reserve: Record<string, [number, number]> = {
+  password: [657, 835],
+  aes: [494, 705],
+  hash: [494, 793],
+  hmac: [581, 881],
+  base64: [494, 705],
+  url: [434, 645],
+  ip: [220, 292],
+  whois: [182, 258],
+  subnet: [130, 208],
+  punycode: [130, 208],
+  "json-formatter": [582, 849],
+  "xml-formatter": [521, 788],
+  "html-formatter": [582, 797],
+  "css-formatter": [521, 736],
+  "js-formatter": [521, 736],
+  "sql-formatter": [521, 736],
+  "json-yaml": [521, 736],
+  regex: [521, 812],
+  "word-count": [542, 686],
+  diff: [577, 896],
+  deduplicate: [497, 764],
+  sort: [521, 840],
+  case: [521, 736],
+  replace: [521, 864],
+  markdown: [441, 615],
+  unicode: [521, 736],
+  "excel-csv": [355, 528],
+  "csv-json": [269, 508],
+  docx: [209, 328],
+  "pdf-merge": [288, 403],
+  "pdf-split": [246, 374],
+  "pdf-pages": [424, 535],
+  "pdf-image": [381, 492],
+  "image-pdf": [460, 583],
+  "image-converter": [394, 470],
+  "image-compressor": [394, 470],
+  "image-resize": [621, 697],
+  "image-crop": [336, 412],
+  "image-watermark": [652, 728],
+  "color-picker": [514, 590],
+  "qr-generator": [475, 790],
+  "qr-reader": [193, 301],
+  calculator: [464, 542],
+  units: [829, 1243],
+  "base-converter": [209, 279],
+  timestamp: [242, 311],
+  date: [279, 371],
+  percent: [269, 339],
+  random: [511, 581],
+  uuid: [424, 493],
+  "color-converter": [459, 559],
+  storage: [1062, 1568],
+};
+function Tool(props: DirectoryProps & { data: PageData | null }) {
+  const { p, data } = props,
+    { t, lang, id, cat, preset } = p,
     [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const Work =
@@ -58,8 +121,15 @@ function Tool(props: DirectoryProps) {
         } as Record<string, string>
       )[cat] || cat
     ];
+  const [wide, narrow] = reserve[id] || [240, 240];
   const loading = (
-    <div className="panel loading" role="status">
+    <div
+      className="panel loading"
+      role="status"
+      style={
+        { "--wide": wide + "px", "--narrow": narrow + "px" } as CSSProperties
+      }
+    >
       {t.loading}
     </div>
   );
@@ -72,7 +142,7 @@ function Tool(props: DirectoryProps) {
             <Icon id={id} size={24} />
           </span>
           <div>
-            <h1>{p.title}</h1>
+            <h1>{p.heading}</h1>
             <p className="sub">{p.description}</p>
           </div>
         </div>
@@ -80,11 +150,15 @@ function Tool(props: DirectoryProps) {
       </div>
       <div className="workspace" data-tool={id}>
         <Suspense fallback={loading}>
-          {mounted && Work ? <Work key={id} {...{ lang, id }} /> : loading}
+          {mounted && Work ? (
+            <Work key={id} {...{ lang, id, preset }} />
+          ) : (
+            loading
+          )}
         </Suspense>
       </div>
       <Ad slot="bottom" />
-      <Guide p={p} copy={guideText} />
+      <Guide p={p} data={data} />
       <Ad slot="side" />
     </>
   );
@@ -165,9 +239,7 @@ function Header({ p }: { p: Page }) {
               onChange={(l) => {
                 document.cookie = `lang=${l === "auto" ? "" : l}; Max-Age=${l === "auto" ? 0 : 31536000}; Path=/; SameSite=Lax`;
                 window.location.assign(
-                  "/" +
-                    (l === "auto" ? detectLanguage() : l) +
-                    p.suffix +
+                  switchPath(p, l === "auto" ? detectLanguage() : l) +
                     location.search,
                 );
               }}
@@ -226,7 +298,8 @@ function write(key: string, v: unknown) {
 }
 export default function AppPage() {
   const location = useLocation(),
-    p = resolvePage(location.pathname),
+    data = useLoaderData<typeof loader>() as PageData | null,
+    p = resolvePage(location.pathname, data),
     { t, section, id } = p;
   const [favorites, setFavorites] = useState<string[]>([]),
     [recent, setRecent] = useState<Visit[]>([]),
@@ -314,9 +387,9 @@ export default function AppPage() {
         }
       >
         {id ? (
-          <Tool {...props} />
+          <Tool {...props} data={data} />
         ) : ["home", "category", "favorites", "recent"].includes(section) ? (
-          <Directory {...props} />
+          <Directory {...props} links={data?.links} />
         ) : section === "404" ? (
           <>
             <section className="empty">
@@ -344,6 +417,13 @@ export default function AppPage() {
                         {p.name(k)}
                       </a>
                     ))}
+                    {data?.links
+                      .filter((v) => groups[cat].includes(v.tool))
+                      .map((v) => (
+                        <a key={v.href} href={v.href}>
+                          {v.name}
+                        </a>
+                      ))}
                   </div>
                 </section>
               ))

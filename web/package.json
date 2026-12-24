@@ -6,7 +6,8 @@
     "dev": "react-router dev",
     "build": "react-router build && node scripts/seo.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/edit.test.mjs tests/local.test.mjs",
+    "test": "node --test tests/edit.test.mjs tests/local.test.mjs 'tests/unit/*.test.mjs'",
+    "test:seo": "VITE_SEO_FIXTURE=1 yarn build && VITE_SEO_FIXTURE=1 node --test tests/seo.fixture.mjs",
     "test:browser": "node scripts/test-browser.mjs",
     "test:engines": "node --test tests/engines.browser.mjs"
   },
