@@ -1,5 +1,7 @@
 import { ArrowRight, FileText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { Preset } from "../../content/types";
+import { sizeBucket, track } from "../../track";
 import { MediaError, check } from "../media/shared";
 import {
   Downloads,
@@ -35,9 +37,10 @@ import type {
 } from "./model";
 import type { Paper } from "./pdf";
 import type { RenderFormat } from "./pdf-render";
+import { officePreset } from "./preset";
 import "./office.css";
 
-type Props = { id: string; lang: string };
+type Props = { id: string; lang: string; preset?: Preset };
 const action = {
   "pdf-merge": "merge",
   "pdf-split": "split",
@@ -45,18 +48,29 @@ const action = {
   "image-pdf": "run",
 } as const;
 
-export default function OfficeTools({ id, lang }: Props) {
+export default function OfficeTools({ id, lang, preset }: Props) {
   const tool = toolIds.find((value) => value === id);
-  return tool ? <Workspace key={tool} id={tool} lang={lang} /> : null;
+  return tool ? (
+    <Workspace key={tool} id={tool} lang={lang} preset={preset} />
+  ) : null;
 }
 
-function Workspace({ id, lang }: { id: ToolId; lang: string }) {
+function Workspace({
+  id,
+  lang,
+  preset,
+}: {
+  id: ToolId;
+  lang: string;
+  preset?: Preset;
+}) {
   const t = officeTranslate(lang);
+  const initial = officePreset(id, preset);
   const locale = lang === "jp" ? "ja" : lang;
   const num = new Intl.NumberFormat(locale);
   const pdf = id.startsWith("pdf-");
   const single = id === "pdf-pages";
-  const [reverse, setReverse] = useState(false);
+  const [reverse, setReverse] = useState(initial.reverse);
   const reversible = id === "excel-csv" || id === "csv-json";
   const directions =
     id === "excel-csv"
@@ -80,7 +94,9 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
   const [range, setRange] = useState("");
   const [order, setOrder] = useState("");
   const [customName, setCustomName] = useState("");
-  const [imageFormat, setImageFormat] = useState<RenderFormat>("image/png");
+  const [imageFormat, setImageFormat] = useState<RenderFormat>(
+    initial.imageFormat,
+  );
   const [scale, setScale] = useState("2");
   const [paper, setPaper] = useState<Paper>("fit");
   const [margin, setMargin] = useState("0");
@@ -202,6 +218,39 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
     !!unchecked.length ||
     (id === "pdf-merge" && validEntries.length < 2) ||
     (single && !pages.length);
+  // Event fields are coarse on purpose: tool id, formats, counts and a size bucket.
+  // Never pass file names, file contents or pasted text to track().
+  const format =
+    id === "excel-csv"
+      ? reverse
+        ? "xlsx"
+        : "csv"
+      : id === "csv-json"
+        ? reverse
+          ? "csv"
+          : "json"
+        : id === "docx"
+          ? docFormat
+          : id === "pdf-image"
+            ? imageFormat === "image/png"
+              ? "png"
+              : "jpg"
+            : "pdf";
+  const from =
+    id === "excel-csv"
+      ? reverse
+        ? "csv"
+        : "xlsx"
+      : id === "csv-json"
+        ? reverse
+          ? "json"
+          : "csv"
+        : id === "docx"
+          ? "docx"
+          : id === "image-pdf"
+            ? "image"
+            : "pdf";
+  const input = useRef({ count: 0, bytes: 0 });
 
   async function run() {
     if (active.current || blocked) return;
@@ -209,6 +258,19 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
     active.current = controller;
     const signal = controller.signal;
     const files = validEntries.map(({ file }) => file);
+    input.current = pasted
+      ? { count: 1, bytes: new Blob([source]).size }
+      : {
+          count: files.length,
+          bytes: files.reduce((total, file) => total + file.size, 0),
+        };
+    track("tool_use", {
+      tool: id,
+      format,
+      from,
+      count: input.current.count,
+      size: sizeBucket(input.current.bytes),
+    });
     invalidate();
     setBusy(true);
     setWorking(undefined);
@@ -300,6 +362,14 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
         setResultId((previous) => previous + 1);
         setResult(next);
       }
+      if (next.files.length)
+        track("tool_success", {
+          tool: id,
+          format,
+          from,
+          count: next.files.length,
+          size: sizeBucket(input.current.bytes),
+        });
     } catch (error) {
       if (!mounted.current) return;
       if (signal.aborted) setCancelled(true);
@@ -788,6 +858,16 @@ function Workspace({ id, lang }: { id: ToolId; lang: string }) {
               files={result.files}
               t={t}
               locale={locale}
+              onDownload={(zip, count) =>
+                track("download", {
+                  tool: id,
+                  format: zip ? "zip" : format,
+                  from,
+                  count,
+                  size: sizeBucket(input.current.bytes),
+                })
+              }
+              onCopy={() => track("copy", { tool: id, format, from })}
             />
           )}
         </>

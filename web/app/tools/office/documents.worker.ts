@@ -76,7 +76,10 @@ function jsonCell(value: unknown): string | number | boolean | null {
   return JSON.stringify(value);
 }
 
-async function convert(request: DocumentRequest): Promise<DocumentResponse> {
+// Exported so tests/unit/office-*.test.mjs can run conversions in Node without a Worker.
+export async function convert(
+  request: DocumentRequest,
+): Promise<DocumentResponse> {
   switch (request.kind) {
     case "excel-csv": {
       const [{ default: ExcelJS }, { default: Papa }] = await Promise.all([
