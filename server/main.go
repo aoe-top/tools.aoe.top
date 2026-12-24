@@ -75,7 +75,7 @@ func run(ctx context.Context, logger *slog.Logger, args []string) error {
 		slots: make(chan struct{}, 24),
 	}
 	srv := &http.Server{
-		Addr: cfg.addr, Handler: siteHandler(cfg, staticSite{cfg.webRoot}, network),
+		Addr: cfg.addr, Handler: siteHandler(cfg, staticSite{directory: cfg.webRoot, verification: cfg.verification, since: time.Now()}, network),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 32 << 10,
 	}
@@ -142,6 +142,17 @@ func siteHandler(cfg config, site staticSite, network *networkTools) http.Handle
 			default:
 				writeAPIError(w, &apiError{404, "not_found", "API endpoint not found."})
 			}
+		case cfg.indexNowKey != "" && r.URL.Path == "/"+cfg.indexNowKey+".txt":
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			// IndexNow fetches this file to confirm that the submitted key belongs to the host.
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
+			w.Header().Set("X-Robots-Tag", "noindex")
+			http.ServeContent(w, r, "", time.Time{}, strings.NewReader(cfg.indexNowKey))
 		default:
 			site.serve(w, r)
 		}

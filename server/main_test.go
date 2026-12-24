@@ -9,8 +9,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fixtureFile(t *testing.T, dir, name, body string) {
@@ -28,14 +30,18 @@ func testSite(t *testing.T) staticSite {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"zh/index.html":            `<html lang="zh"><title>Toolbox</title></html>`,
-		"en/index.html":            `<html lang="en"></html>`,
-		"jp/404.html":              `<h1>jp 404</h1>`,
-		"en/404/index.html":        `<h1>en 404</h1>`,
-		"zh/tools/hash.html":       `<title>Hash</title><link rel="canonical" href="https://tools.aoe.top/zh/tools/hash">`,
-		"zh/tools/hash.data":       "rr single fetch data",
-		"sitemap.xml":              "<sitemapindex/>",
-		"assets/entry-abcdefgh.js": "console.log('toolbox');",
+		"zh/index.html":                     `<html lang="zh"><head><title>Toolbox</title></head><body></body></html>`,
+		"en/index.html":                     `<html lang="en"></html>`,
+		"jp/404.html":                       `<h1>jp 404</h1>`,
+		"en/404/index.html":                 `<h1>en 404</h1>`,
+		"zh/tools/hash.html":                `<title>Hash</title><link rel="canonical" href="https://tools.aoe.top/zh/tools/hash">`,
+		"zh/tools/hash.data":                "rr single fetch data",
+		"zh/tools/hash/sha256/index.html":   `<head><title>SHA-256</title></head>`,
+		"zh/tools/hash/sha256.data":         "variant single fetch data",
+		"zh/tools/hash/sha256/x/index.html": "five segments",
+		"zh/category/crypto/x/index.html":   "category variant",
+		"sitemap.xml":                       "<sitemapindex/>",
+		"assets/entry-abcdefgh.js":          "console.log('toolbox');",
 	} {
 		fixtureFile(t, dir, name, content)
 	}
@@ -44,7 +50,7 @@ func testSite(t *testing.T) staticSite {
 	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(dir, "escape.txt")); err != nil {
 		t.Fatal(err)
 	}
-	return staticSite{dir}
+	return staticSite{directory: dir}
 }
 
 func TestStaticSite(t *testing.T) {
@@ -62,6 +68,15 @@ func TestStaticSite(t *testing.T) {
 		{"page", "GET", "/zh/tools/hash", "", "", 200, "Content-Language", "zh", `rel="canonical"`},
 		{"data", "GET", "/zh/tools/hash.data?_routes=routes%2Fpage", "", "", 200, "Content-Type", "text/x-script", "rr single fetch data"},
 		{"legacy", "GET", "/tools/md5?x=1", "", "", 301, "Location", "/zh/tools/hash?x=1", ""},
+		{"legacy root", "GET", "/tools", "", "", 301, "Location", "/zh", ""},
+		{"legacy slash", "GET", "/tools/ip/", "", "", 301, "Location", "/zh/tools/ip", ""},
+		{"variant page", "GET", "/zh/tools/hash/sha256", "", "", 200, "Content-Language", "zh", "<title>SHA-256</title>"},
+		{"variant slash", "GET", "/zh/tools/hash/sha256/?q=x", "", "", 200, "X-Robots-Tag", "noindex", "<title>SHA-256</title>"},
+		{"variant data", "GET", "/zh/tools/hash/sha256.data", "", "", 200, "Content-Type", "text/x-script", "variant single fetch data"},
+		{"missing variant", "GET", "/jp/tools/hash/sha512", "", "", 404, "Content-Language", "ja", "jp 404"},
+		{"variant slug case", "GET", "/zh/tools/hash/SHA256", "", "", 404, "X-Robots-Tag", "noindex", ""},
+		{"five segments", "GET", "/zh/tools/hash/sha256/x", "", "", 404, "X-Robots-Tag", "noindex", "en 404"},
+		{"category variant", "GET", "/zh/category/crypto/x", "", "", 404, "X-Robots-Tag", "noindex", "en 404"},
 		{"sitemap", "GET", "/sitemap.xml", "", "", 200, "Content-Type", "application/xml", "<sitemapindex/>"},
 		{"assets", "GET", "/assets/entry-abcdefgh.js", "", "", 200, "Cache-Control", "public, max-age=31536000, immutable", "console.log"},
 		{"missing localized", "GET", "/jp/tools/nonexistent", "", "", 404, "Content-Language", "ja", "jp 404"},
@@ -210,7 +225,7 @@ func TestPrecompressedStaticSite(t *testing.T) {
 
 func TestStaticSiteAfterBuildDirectoryReplacement(t *testing.T) {
 	base := t.TempDir()
-	s := staticSite{filepath.Join(base, "build")}
+	s := staticSite{directory: filepath.Join(base, "build")}
 	fixtureFile(t, s.directory, "en/index.html", "old build")
 	if err := os.Rename(s.directory, filepath.Join(base, "old")); err != nil {
 		t.Fatal(err)
@@ -220,5 +235,146 @@ func TestStaticSiteAfterBuildDirectoryReplacement(t *testing.T) {
 	s.serve(w, httptest.NewRequest("GET", "/en", nil))
 	if w.Code != 200 || w.Body.String() != "new build" || !s.ready() {
 		t.Fatalf("status=%d body=%q ready=%v", w.Code, w.Body, s.ready())
+	}
+}
+
+func gunzip(t *testing.T, body []byte) string {
+	t.Helper()
+	reader, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	got, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(got)
+}
+
+func TestVerificationMeta(t *testing.T) {
+	const tags = `<meta name="google-site-verification" content="g-Token_1"><meta name="msvalidate.01" content="B1F2">`
+	plain := testSite(t)
+	tagged := plain
+	tagged.verification, tagged.since = tags, time.Now().Add(time.Hour)
+	// A stale precompressed sibling must not be served without the tags.
+	fixtureFile(t, plain.directory, "zh/index.html.gz", "not a gzip stream")
+	built := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(plain.directory, "zh/index.html"), built, built); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, method, path, accept, rangeHeader, since string
+		site                                           staticSite
+		status                                         int
+		gzip                                           bool
+		body                                           string
+	}{
+		{"tagged", "GET", "/zh", "", "", "", tagged, 200, false, `<title>Toolbox</title>` + tags + `</head>`},
+		{"tagged gzip", "GET", "/zh/?q=x", "gzip, br", "", "", tagged, 200, true, `<title>Toolbox</title>` + tags + `</head>`},
+		{"tagged head gzip", "HEAD", "/zh", "gzip", "", "", tagged, 200, true, ""},
+		{"tagged range", "GET", "/zh", "gzip", "bytes=0-5", "", tagged, 206, false, "<html "},
+		{"cached untagged copy", "GET", "/zh", "", "", built.UTC().Format(http.TimeFormat), tagged, 200, false, tags},
+		{"not a home page", "GET", "/zh/tools/hash", "", "", "", tagged, 200, false, "<title>Hash</title>"},
+		{"no head", "GET", "/en", "", "", "", tagged, 200, false, `<html lang="en"></html>`},
+		{"untagged", "GET", "/zh", "", "", "", plain, 200, false, `<title>Toolbox</title></head>`},
+		{"untagged gzip", "GET", "/zh", "gzip", "", "", plain, 200, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(tc.method, tc.path, nil)
+			r.Header.Set("Accept-Encoding", tc.accept)
+			r.Header.Set("Range", tc.rangeHeader)
+			r.Header.Set("If-Modified-Since", tc.since)
+			w := httptest.NewRecorder()
+			tc.site.serve(w, r)
+			if w.Code != tc.status || (w.Header().Get("Content-Encoding") == "gzip") != tc.gzip ||
+				w.Header().Get("Vary") != "Accept-Encoding" || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
+				t.Fatalf("status=%d headers=%v", w.Code, w.Header())
+			}
+			if tc.method == "HEAD" {
+				if w.Body.Len() != 0 || w.Header().Get("Content-Length") == "" {
+					t.Fatalf("invalid HEAD, body=%q headers=%v", w.Body, w.Header())
+				}
+				return
+			}
+			if length := w.Header().Get("Content-Length"); length != strconv.Itoa(w.Body.Len()) {
+				t.Fatalf("Content-Length=%s, body has %d bytes", length, w.Body.Len())
+			}
+			got := w.Body.String()
+			if tc.gzip && tc.site.verification != "" {
+				got = gunzip(t, w.Body.Bytes())
+			}
+			if !strings.Contains(got, tc.body) || tc.site.verification == "" && strings.Contains(got, "verification") ||
+				tc.path == "/zh/tools/hash" && strings.Contains(got, "verification") {
+				t.Fatalf("body=%q", got)
+			}
+		})
+	}
+}
+
+func TestSearchEngineConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name, google, bing, key, tags, err string
+	}{
+		{"unset", "", "", "", "", ""},
+		{"both", " g-Token_1+/= ", "B1F2", "0123456789abcdef", `<meta name="google-site-verification" content="g-Token_1+/="><meta name="msvalidate.01" content="B1F2">`, ""},
+		{"bing only", "", "B1F2", "", `<meta name="msvalidate.01" content="B1F2">`, ""},
+		{"quote", `x" onload="alert(1)`, "", "", "", "invalid GOOGLE_SITE_VERIFICATION"},
+		{"pasted tag", "", `<meta name="msvalidate.01" content="B1F2" />`, "", "", "invalid BING_SITE_VERIFICATION"},
+		{"too long", strings.Repeat("a", 257), "", "", "", "invalid GOOGLE_SITE_VERIFICATION"},
+		{"short key", "", "", "abc1234", "", "invalid INDEXNOW_KEY"},
+		{"key underscore", "", "", "abc_12345", "", "invalid INDEXNOW_KEY"},
+		{"long key", "", "", strings.Repeat("a", 129), "", "invalid INDEXNOW_KEY"},
+		{"key path", "", "", "../../secret", "", "invalid INDEXNOW_KEY"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GOOGLE_SITE_VERIFICATION", tc.google)
+			t.Setenv("BING_SITE_VERIFICATION", tc.bing)
+			t.Setenv("INDEXNOW_KEY", tc.key)
+			cfg, err := loadConfig()
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) || tc.key != "" && strings.Contains(err.Error(), tc.key) {
+					t.Fatalf("error=%v", err)
+				}
+				return
+			}
+			if err != nil || cfg.verification != tc.tags || cfg.indexNowKey != tc.key {
+				t.Fatalf("verification=%q key=%q error=%v", cfg.verification, cfg.indexNowKey, err)
+			}
+		})
+	}
+}
+
+func TestIndexNowKey(t *testing.T) {
+	const key = "0123456789abcdef-KEY"
+	site := testSite(t)
+	fixtureFile(t, site.directory, "robots.txt", "User-agent: *")
+	for _, tc := range []struct {
+		name, method, path, key string
+		status                  int
+		mime, body              string
+	}{
+		{"key file", "GET", "/" + key + ".txt", key, 200, "text/plain; charset=utf-8", key},
+		{"head", "HEAD", "/" + key + ".txt", key, 200, "text/plain; charset=utf-8", ""},
+		{"post", "POST", "/" + key + ".txt", key, 405, "text/plain; charset=utf-8", "Method Not Allowed"},
+		{"other key", "GET", "/fedcba9876543210.txt", key, 404, "text/html; charset=utf-8", "en 404"},
+		{"case differs", "GET", "/" + strings.ToLower(key) + ".txt", key, 404, "text/html; charset=utf-8", "en 404"},
+		{"unset", "GET", "/" + key + ".txt", "", 404, "text/html; charset=utf-8", "en 404"},
+		{"static txt", "GET", "/robots.txt", key, 200, "text/plain", "User-agent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := siteHandler(config{indexNowKey: tc.key}, site, &networkTools{geo: new(geoDatabases)})
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+			if w.Code != tc.status || !strings.HasPrefix(w.Header().Get("Content-Type"), tc.mime) || !strings.Contains(w.Body.String(), tc.body) {
+				t.Fatalf("status=%d headers=%v body=%q", w.Code, w.Header(), w.Body)
+			}
+			if tc.status == 200 && tc.body == key && (w.Body.String() != key || w.Header().Get("X-Robots-Tag") != "noindex") {
+				t.Fatalf("body=%q headers=%v", w.Body, w.Header())
+			}
+			if tc.method == "HEAD" && (w.Body.Len() != 0 || w.Header().Get("Content-Length") != strconv.Itoa(len(key))) {
+				t.Fatalf("HEAD body=%q headers=%v", w.Body, w.Header())
+			}
+		})
 	}
 }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"io"
 	"io/fs"
 	"mime"
@@ -11,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/text/language"
 )
@@ -21,7 +24,12 @@ var legacyPaths = map[string]string{
 	"/tools": "/zh", "/tools/password": "/zh/tools/password", "/tools/ip": "/zh/tools/ip", "/tools/md5": "/zh/tools/hash",
 }
 
-type staticSite struct{ directory string }
+type staticSite struct {
+	directory string
+	// verification holds ownership <meta> tags for the language home pages; since is when they took effect.
+	verification string
+	since        time.Time
+}
 
 func (s staticSite) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -58,6 +66,10 @@ func (s staticSite) serve(w http.ResponseWriter, r *http.Request) {
 	if localizedPage(parts) {
 		if len(parts) == 2 && parts[1] == "404" {
 			s.notFound(w, r, lang)
+			return
+		}
+		if len(parts) == 1 && s.verification != "" &&
+			(s.serveVerified(w, r, name+"/index.html", lang) || s.serveVerified(w, r, name+".html", lang)) {
 			return
 		}
 		if s.serveFile(w, r, name+"/index.html", lang) || s.serveFile(w, r, name+".html", lang) {
@@ -104,6 +116,8 @@ func localizedPage(parts []string) bool {
 		}
 	case 3:
 		return (parts[1] == "tools" || parts[1] == "category") && slugPattern.MatchString(parts[2])
+	case 4:
+		return parts[1] == "tools" && slugPattern.MatchString(parts[2]) && slugPattern.MatchString(parts[3])
 	}
 	return false
 }
@@ -162,6 +176,43 @@ func (s staticSite) serveFile(w http.ResponseWriter, r *http.Request, name, lang
 		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
 	}
 	http.ServeContent(w, r, name, info.ModTime(), f)
+	return true
+}
+
+// serveVerified serves a home page with the ownership tags added before </head>.
+// The .gz sibling lacks the tags, so the page is compressed per request instead.
+// shortcut: no cache of the compressed page; add one keyed by file modtime if home pages get hot.
+func (s staticSite) serveVerified(w http.ResponseWriter, r *http.Request, name, lang string) bool {
+	f, info, ok := s.openFile(name)
+	if !ok {
+		return false
+	}
+	page, err := io.ReadAll(f)
+	_ = f.Close()
+	at := bytes.Index(page, []byte("</head>"))
+	if err != nil || at < 0 {
+		return false
+	}
+	page = slices.Concat(page[:at], []byte(s.verification), page[at:])
+	// A cache holding the build's untagged copy must not get a 304 for it.
+	modified := info.ModTime()
+	if s.since.After(modified) {
+		modified = s.since
+	}
+	w.Header().Add("Vary", "Accept-Encoding")
+	w.Header().Set("Content-Language", htmlLanguage(lang))
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
+	if r.Header.Get("Range") == "" && acceptsGzip(r.Header.Values("Accept-Encoding")) {
+		var zipped bytes.Buffer
+		zw := gzip.NewWriter(&zipped)
+		_, _ = zw.Write(page)
+		_ = zw.Close()
+		page = zipped.Bytes()
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+	}
+	http.ServeContent(w, r, name, modified, bytes.NewReader(page))
 	return true
 }
 

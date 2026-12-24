@@ -79,6 +79,8 @@ docker compose restart toolbox
 | `TRUSTED_PROXY_CIDRS` | 逗号分隔的可信代理网段，默认空。只信任实际代理，代理应正确写入 `X-Forwarded-For`，否则“我的 IP”会显示代理地址 |
 | `UPSTREAM_FAKE_IP_CIDRS` | 默认空。仅在本机 DNS 明确使用 Fake-IP 映射时设置实际网段。本次开发机使用 `198.18.0.0/15`。正常公网 DNS 环境留空 |
 | `ICP` | 默认 `湘ICP备2021011453号-1`，页脚保留原版版权文字并动态显示年份 |
+| `GOOGLE_SITE_VERIFICATION`、`BING_SITE_VERIFICATION` | 默认空。填写 Search Console 或 Bing 给出的 meta 标签 `content` 值，服务端把 `google-site-verification` 或 `msvalidate.01` 标签加入 10 个语言首页的 `<head>`。留空不输出标签。只接受字母、数字和 `_.+/=-`，粘贴整段标签等其他输入会使服务拒绝启动 |
+| `INDEXNOW_KEY` | 默认空。8 到 128 位字母、数字或 `-`，可用 `openssl rand -hex 16` 生成。设置后 `/<密钥>.txt` 以纯文本返回密钥，供 IndexNow 核对。留空时该地址返回 404 |
 
 ## Google 与隐私选择
 
@@ -88,6 +90,23 @@ docker compose restart toolbox
 2. 在 AdSense 开启自动广告，设置导航、搜索、输入输出、按钮、下载和底栏等区域排除规则。在隐私与消息中配置并发布适用地区的同意消息，启用 Consent Mode 的分析存储选项。全量同意且启用 AdSense 时，本站等待 Google 同意回调确认允许或不适用后才加载 GA4。缺少回调时不会提前启动 GA4。
 3. 将实际广告单元数字编号填入 `AD_SLOT_TOP`（常用工具之后）、`AD_SLOT_FEED`（网络分类之后）、`AD_SLOT_BOTTOM`（分类或适用工具工作区之后）、`AD_SLOT_SIDE`（宽屏工具边栏）。无单元 ID 不渲染相应固定广告。自动广告位置由 Google 后台控制。
 4. 通过页脚的隐私设置切换仅必要项、仅统计或全部允许。敏感工具、搜索直达页、个人记录和法律页不启用统计及广告脚本。普通目录和获准的计算页使用不含查询参数的页面路径。站内跨工具跳转重新加载文档。浏览器测试使用隔离配置和模拟回调，不发送真实广告或分析请求。实际收录、广告审核、CMP 消息及 GA4 数据需要使用生产账号确认。
+
+站点验证与收录：
+
+- Search Console 选择“HTML 标记”验证，把标签里的 `content` 值写入 `.env` 的 `GOOGLE_SITE_VERIFICATION`，重新执行启动命令后点“验证”。`/` 按语言 302 跳到 `/zh`、`/en` 等首页，Search Console 会在跳转后的页面查找标签，所以 10 个语言首页都带标签，其他页面不带。
+- Bing Webmaster Tools 两种方式都可用：把 `msvalidate.01` 的 `content` 值写入 `BING_SITE_VERIFICATION`，或使用 XML 文件验证。仓库已有 `web/public/BingSiteAuth.xml`，构建后由 `/BingSiteAuth.xml` 直接返回，不经过跳转。
+- 首页带标签时由服务端插入并按请求压缩，`Last-Modified` 不早于本次启动时间，CDN 重新验证时会取到新页面。删除变量后 CDN 可能仍保留带标签的旧首页，请刷新语言首页缓存。
+- 工具变体页的地址为 `/{语言}/tools/{工具}/{变体}`，预渲染为 `web/build/client/{语言}/tools/{工具}/{变体}/index.html`。工具和变体名只能由小写字母、数字和单个 `-` 组成。文件存在返回 200，不存在返回 404。更深的路径和 `/{语言}/category/` 下的第四级路径都返回 404。
+- IndexNow 在上线后手动提交，不随构建运行。先在 `.env` 设置 `INDEXNOW_KEY` 并重新启动，确认 `https://tools.aoe.top/<密钥>.txt` 返回密钥。脚本只用 Node 内置模块，部署机不需要安装依赖。Google 不使用 IndexNow，仍以 sitemap 为准。
+
+```sh
+# 预览将要提交的请求，不发送，输出中遮住密钥
+node --env-file=.env web/scripts/indexnow.mjs --sitemap https://tools.aoe.top/sitemap.xml
+# 确认无误后提交
+node --env-file=.env web/scripts/indexnow.mjs --sitemap https://tools.aoe.top/sitemap.xml --submit
+```
+
+不带 `--sitemap` 时读取本地构建的 `web/build/client/sitemap*.xml`。`--since 2026-12-24` 只提交 `lastmod` 不早于该日期的网址，没有 `lastmod` 的网址不提交。主机取自 `SITE_URL` 或 `VITE_SITE_URL`，默认 `https://tools.aoe.top`，其他主机的网址会被跳过。每个请求最多 10000 条网址，接口返回 200 或 202 视为成功。只在页面新增或改动后提交。
 
 ## 开发与测试
 

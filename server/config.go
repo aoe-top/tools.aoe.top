@@ -2,9 +2,11 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -31,7 +33,14 @@ type config struct {
 	proxies         []netip.Prefix
 	upstreamFakeIPs []netip.Prefix
 	public          publicConfig
+	verification    string // rendered ownership <meta> tags for the language home pages
+	indexNowKey     string
 }
+
+var (
+	verificationPattern = regexp.MustCompile(`^[A-Za-z0-9_.+/=-]{1,256}$`)
+	indexNowKeyPattern  = regexp.MustCompile(`^[A-Za-z0-9-]{8,128}$`)
+)
 
 func loadConfig() (config, error) {
 	env := func(key string) string { return strings.TrimSpace(os.Getenv(key)) }
@@ -59,6 +68,22 @@ func loadConfig() (config, error) {
 		if cfg.geoAuto, err = strconv.ParseBool(value); err != nil {
 			return config{}, fmt.Errorf("invalid GEOIP_AUTO_UPDATE %q", value)
 		}
+	}
+	for _, tag := range []struct{ key, name string }{
+		{"GOOGLE_SITE_VERIFICATION", "google-site-verification"}, {"BING_SITE_VERIFICATION", "msvalidate.01"},
+	} {
+		value := env(tag.key)
+		if value == "" {
+			continue
+		}
+		// The value lands in HTML unescaped, so only token characters are accepted.
+		if !verificationPattern.MatchString(value) {
+			return config{}, fmt.Errorf("invalid %s: use only the content value of the meta tag", tag.key)
+		}
+		cfg.verification += `<meta name="` + tag.name + `" content="` + value + `">`
+	}
+	if cfg.indexNowKey = env("INDEXNOW_KEY"); cfg.indexNowKey != "" && !indexNowKeyPattern.MatchString(cfg.indexNowKey) {
+		return config{}, errors.New("invalid INDEXNOW_KEY: use 8-128 letters, digits or dashes")
 	}
 	var err error
 	if cfg.proxies, err = parseCIDRs("TRUSTED_PROXY_CIDRS", env("TRUSTED_PROXY_CIDRS")); err != nil {
