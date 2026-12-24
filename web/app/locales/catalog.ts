@@ -89,7 +89,7 @@ export const catalog: Record<string, [string, string][]> = {
     ["PDF to Image", "Save PDF pages as PNG or JPG images, one file per page"],
     ["Image to PDF", "Combine JPG, PNG, and other images into one PDF file"],
     ["Image Converter", "Convert images between JPG, PNG, and WebP"],
-    ["Image Compressor", "Make JPG, PNG, and WebP files smaller, right in your browser"],
+    ["Image Compressor", "Compress JPG, PNG, and WebP images right in your browser"],
     ["Image Resizer", "Resize images to exact pixel sizes or by percentage"],
     ["Image Cropper", "Crop images freely or to 1:1, 4:3, 16:9, and other ratios"],
     ["Image Watermark", "Add and position text or image watermarks"],

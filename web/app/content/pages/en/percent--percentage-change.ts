@@ -7,7 +7,7 @@ export default {
   h1: "Percentage Change Calculator",
   name: "Percentage change",
   intro:
-    "This page opens the percentage calculator in Percentage change mode. Enter where a number started and where it ended to see how much it went up or down, as a percent of the starting value. A positive result is an increase and a negative result is a decrease.",
+    "Percentage change divides the gap between two values by the starting value, so the order you enter them in matters. Percentage change mode is already on: enter where a number started and where it ended. A positive result is an increase and a negative result is a decrease.",
   steps: [
     "Enter the old, starting value in Initial value.",
     "Enter the new value in Final value.",
@@ -18,12 +18,13 @@ export default {
     "Pay raises: a salary that goes from 50000 to 53500 rises 7%.",
     "Bills and prices: a bill that drops from 1200 to 900 falls 25%.",
     "Year over year: put last year's figure first and this year's second.",
-    "Scores and counts: going from 3 to 4 is a 33.3333333333333% increase.",
+    "Scores and counts: going from 3 to 4 is an increase of about 33.3%.",
   ],
   examples: [
     "80 to 100 → 25%",
     "100 to 80 → -20%",
     "50000 to 53500 → 7%",
+    "3 to 4 → 33.3333333333333%",
     "-50 to -25 → 50%",
     "0 to 5 → Cannot divide by zero.",
   ],
@@ -49,6 +50,7 @@ export default {
     "Order matters. Swapping the two values gives a different answer.",
     "The result is not rounded beyond 15 significant digits.",
     "Type plain numbers without commas, currency signs or % signs.",
+    "Results are for reference. Check pay, tax or financial figures against the official statement.",
   ],
   faq: [
     {

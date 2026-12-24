@@ -8,7 +8,7 @@ export default {
     "Change the width and height of JPG, PNG and WebP images, or scale them from 1% to 1600%. Lock the aspect ratio and keep each file's format.",
   h1: "Resize Images",
   intro:
-    "Type exact pixel dimensions or a percentage, and the resizer draws each image again at the new size in your browser. It can keep every file in its own format, so a PNG stays a PNG. It is free, needs no account and uploads nothing.",
+    "Type exact pixel dimensions or a percentage, and the resizer draws each image again at the new size in your browser. It can keep every file in its own format, so a PNG stays a PNG. It is free, needs no account and uploads nothing. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Add one or more JPG, PNG or WebP images.",
     "Under Resize by, choose Dimensions to type a width and height, or Scale (%) to use a percentage.",

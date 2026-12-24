@@ -9,7 +9,7 @@ export default {
   h1: "Convert PNG or WebP to JPG",
   name: "PNG or WebP to JPG",
   intro:
-    "Some sites and apps still take only JPG. This page opens the converter with JPEG selected. It draws each PNG or WebP image on a white background and saves it as a .jpg file, without uploading anything.",
+    "JPG has no transparency, so each PNG or WebP image is drawn on a white background before it is saved as a .jpg file. JPEG is the preselected output here, for the sites and apps that still take only JPG, and nothing is uploaded. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Add PNG or WebP images. JPG files work too if you want to save them again.",
     "JPEG is already selected. Set the quality, which starts at 90.",

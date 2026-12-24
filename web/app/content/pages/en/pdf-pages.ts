@@ -30,7 +30,7 @@ export default {
       id: "rotate",
       body: [
         "A PDF viewer can turn a page on screen, but that turn is usually gone when you close the file. This tool writes the rotation into the new PDF, so the pages open the right way in any reader, on any device.",
-        "Each click of the rotate button adds 90° clockwise, and the row shows the new angle. The turn adds to any rotation the page already had, so a page saved at 90° that you turn once more ends up at 180°.",
+        "Each click of the rotate button adds 90° clockwise, and the row shows how far you have turned it. The turn adds to any rotation the page already had, so a page saved at 90° that you turn once more ends up at 180°.",
         "To turn many pages at once, add the angle after a page or a range. 1-5:90, 6-10 turns pages 1 to 5 and keeps 6 to 10 as they are. Only 90, 180 and 270 are accepted. List every page you want to keep, because pages you leave out are removed.",
       ],
     },

@@ -404,7 +404,7 @@ const guides: Readonly<Record<string, Translations>> = {
   ],
   "image-pdf": [
     "添加图片，调整顺序，选纸张和页边距，生成后下载 PDF。|每张图能使用自己的页面大小吗？|选择适应图片。每张图片占一页，页面按其尺寸和页边距确定。",
-    "Add and order the images, choose paper size and margins, then generate and download the PDF.|Can each image have its own page size?|Choose Fit image. Each image gets one page sized to the image plus margins.",
+    "Add and order the images, choose paper size and margins, then generate and download the PDF.|Can each image have its own page size?|Choose Fit to image. Each image gets one page sized to the image plus margins.",
     "画像を追加して並べ替え、用紙サイズと余白を選び、PDF を作成してダウンロードします。|画像ごとにページサイズを変えられますか？|画像に合わせる設定を選びます。各ページのサイズは画像と余白から決まります。",
     "이미지를 추가해 순서를 정하고 용지 크기와 여백을 선택한 뒤 PDF를 만들어 다운로드하세요.|이미지마다 페이지 크기를 다르게 할 수 있나요?|이미지에 맞추기를 선택하세요. 이미지 한 장마다 해당 크기와 여백에 맞는 페이지가 생깁니다.",
     "Añade y ordena las imágenes, elige papel y márgenes, genera y descarga el PDF.|¿Cada imagen puede tener un tamaño de página distinto?|Elige ajustar a la imagen. Cada imagen ocupa una página con su tamaño y los márgenes.",
@@ -560,7 +560,7 @@ const guides: Readonly<Record<string, Translations>> = {
   ],
   date: [
     "选择日期差或日期加减，填两天或起始日期与偏移量，再计算。|工作日包含法定节假日吗？|按周一至周五计算。起始日不计，结束日符合条件时计入，节假日不另行扣除。",
-    "Choose date difference or date shift. Enter two dates or a start date and offset, then calculate.|How are workdays counted?|The count skips the start date and includes the end date if it falls Monday to Friday. Holidays follow the same rule.",
+    "Choose date difference or date shift. Enter two dates or a start date and offset, then calculate.|How are workdays counted?|The count skips the start date and includes the end date if it falls Monday to Friday. Holidays are not skipped.",
     "日付差か日付の加減算を選び、2 つの日付または開始日と増減量を入力して計算します。|平日はどう数えますか？|月曜から金曜を数えます。開始日は除き、終了日が平日なら含めます。祝日も曜日で判定します。",
     "날짜 차이 또는 날짜 이동을 선택해 날짜 두 개나 시작일과 이동량을 입력하고 계산하세요.|근무일은 어떻게 계산하나요?|월요일부터 금요일을 셉니다. 시작일은 제외하고 종료일이 평일이면 포함합니다. 공휴일도 요일 기준으로 계산합니다.",
     "Elige diferencia o desplazamiento de fechas. Introduce dos fechas o un inicio y un intervalo y calcula.|¿Cómo se cuentan los días laborables?|Se cuentan de lunes a viernes. Se excluye el inicio y se incluye el final si cae entre semana. Los festivos siguen el mismo criterio.",
@@ -572,7 +572,7 @@ const guides: Readonly<Record<string, Translations>> = {
   ],
   percent: [
     "先选计算模式，再按字段填入两个值并计算。|打九折该怎么填？|选择按百分比减少，填原价和 10，结果就是折后价。",
-    "Choose a mode, enter the two values using their field labels, then calculate.|How do I calculate a 10% discount?|Choose percentage decrease and enter the original price and 10.",
+    "Choose a mode, enter the two values using their field labels, then calculate.|How do I calculate a 10% discount?|Choose Decrease by a percentage and enter the original price and 10.",
     "計算モードを選び、欄の名前に従って 2 つの値を入力して計算します。|10% 引きの価格を計算するには？|割合で減らすモードで、元の価格と 10 を入力します。",
     "계산 방식을 고르고 각 입력란에 맞는 두 값을 넣어 계산하세요.|10% 할인 가격은 어떻게 계산하나요?|백분율 감소를 선택하고 원래 가격과 10을 입력하세요.",
     "Elige un modo, escribe los dos valores según sus etiquetas y calcula.|¿Cómo calculo un descuento del 10%?|Elige reducción porcentual e introduce el precio inicial y 10.",

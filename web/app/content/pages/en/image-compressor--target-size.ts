@@ -9,7 +9,7 @@ export default {
   h1: "Compress an Image to a Specific File Size",
   name: "Compress to a target size",
   intro:
-    "Upload forms often say “max 100 KB” or “under 1 MB”. This page opens the compressor with Target size selected and 100 KB filled in. It finds the highest quality that fits your limit, and says plainly when an image cannot get that small. The work happens in your browser, and nothing is uploaded.",
+    "Upload forms often say “max 100 KB” or “under 1 MB”. Target size is set to 100 KB when you arrive. The tool finds the highest quality that fits your limit, and says plainly when an image cannot get that small. The work happens in your browser, and nothing is uploaded. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Add one or more JPG, PNG or WebP images.",
     "Choose JPEG or WebP as the format. Use JPEG if the form asks for a .jpg file.",
@@ -25,10 +25,11 @@ export default {
   ],
   examples: [
     "A 1280 × 1280 JPEG photo of 460,545 bytes, 100 KB, JPEG: 97,197 bytes at quality 21, full size.",
+    "The same photo, 100 KB, WebP: 99,152 bytes at quality 27, full size.",
     "The same photo, 200 KB, JPEG: 194,830 bytes at quality 48.",
     "The same photo, 50 KB, WebP: 48,972 bytes at quality 13, scaled down to 1130 × 1130.",
     "A 1920 × 1080 PNG screenshot of 2,618,008 bytes, 100 KB, JPEG: 99,087 bytes at quality 25.",
-    "The same photo with a limit of 0.1 KB (100 bytes): Target not reached. The smallest JPEG was 864 bytes at 32 × 32, so no file was saved.",
+    "The 1280 × 1280 photo with a limit of 0.1 KB (100 bytes): Target not reached. The smallest JPEG was 864 bytes at 32 × 32, so no file was saved.",
   ],
   sections: [
     {
@@ -97,7 +98,7 @@ export default {
     },
     {
       q: "What does Target not reached mean?",
-      a: "The image could not get under the limit at quality 10 with its shorter side at 32 pixels. The page shows the smallest size it reached and saves no file for that image. Try a higher limit.",
+      a: "Even at quality 10, the image stayed over the limit after the tool had scaled it down 10 times or to a shorter side of 32 pixels. The page shows the smallest size it reached and saves no file for that image. Try a higher limit.",
     },
     {
       q: "Can I set the limit in MB?",

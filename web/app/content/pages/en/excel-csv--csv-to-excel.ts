@@ -9,7 +9,7 @@ export default {
   intro:
     "Opening a CSV straight in Excel often turns 02134 into 2134, and a long ID into something like 4.11111E+18. This converter stores every value in the .xlsx as text, so the cells show exactly what the CSV contains. It runs in your browser, and the file is not uploaded.",
   steps: [
-    "This page opens with CSV → Excel selected. Click Choose files and add one or more .csv files.",
+    "CSV → Excel is already selected. Click Choose files and add one or more .csv files.",
     "Leave CSV encoding on UTF-8 / UTF-16 (BOM) for most files. If the tool reports invalid input or letters look wrong, pick the encoding the file was saved in, such as Windows-1252 or Shift_JIS.",
     "Click Convert. Each CSV becomes an .xlsx file with the same name.",
     "Download the workbook, or all of them as a ZIP, and open it in Excel, Numbers or Google Sheets.",

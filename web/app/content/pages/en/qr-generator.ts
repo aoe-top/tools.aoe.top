@@ -8,7 +8,7 @@ export default {
     "Turn a link or any text into a static QR code PNG from 64 to 2048 pixels, in your own colors. Free, with no sign-up, no watermark and no expiry date.",
   h1: "Create a QR Code",
   intro:
-    "Type a link or any text and download a QR code as a PNG. The text is stored in the pattern itself, with no short link or tracking server in between, so the code keeps working as long as the thing it points to does. The code is made in your browser.",
+    "Type a link or any text and download a QR code as a PNG. The text is stored in the pattern itself, with no short link or tracking server in between, so the code keeps working as long as the thing it points to does. The code is made in your browser. The PNG sizes below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Type or paste a URL, or any other text, into Text or URL.",
     "Set the size in pixels, from 64 to 2048. It starts at 320.",
@@ -56,7 +56,7 @@ export default {
       id: "print",
       body: [
         "The size is the width of the PNG in pixels, including a quiet border of 4 modules on every side. For print, generate at 1024 or 2048 pixels and scale the image down in your layout rather than up.",
-        "If the size is too small for the amount of text, the tool shows an error instead of making a code that cannot be read. Shorten the text or raise the size.",
+        "If the size leaves less than one pixel per module, the tool shows an error. A code close to that limit can still be hard to scan, so give it more pixels or shorten the text.",
       ],
     },
   ],

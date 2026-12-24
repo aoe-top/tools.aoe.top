@@ -8,7 +8,7 @@ export default {
     "Switch JPG, PNG and WebP images between those three formats on your device. PNG and WebP keep transparency; JPG fills it with white.",
   h1: "Convert Images to JPG, PNG or WebP",
   intro:
-    "Use this converter when an app or website wants a different image format. It reads JPG, PNG and WebP files and saves them as any of the three, one file or a whole batch at a time. It runs in your browser, so nothing is uploaded, and it is free with no sign-up.",
+    "Use this converter when an app or website wants a different image format. It reads JPG, PNG and WebP files and saves them as any of the three, one file or a whole batch at a time. It runs in your browser, so nothing is uploaded, and it is free with no sign-up. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Add JPG, PNG or WebP images by dropping them on the page or clicking Choose images.",
     "Pick the output format: PNG, JPEG or WebP. WebP is selected when the page opens.",
@@ -23,17 +23,16 @@ export default {
     "Moving a logo with a transparent background between WebP and PNG without losing the transparency.",
   ],
   examples: [
-    "A 1920 × 1080 PNG screenshot of 2,618,008 bytes to JPEG at quality 90: 418,825 bytes.",
-    "The same screenshot to WebP at quality 90: 351,272 bytes.",
-    "A 600 × 400 PNG logo with transparent corners to WebP: 5,500 bytes, corners still transparent. To JPEG: 8,627 bytes, corners white.",
-    "A 1280 × 1280 JPEG photo of 460,545 bytes to PNG: 3,981,173 bytes, more than eight times larger.",
+    "A 1920 × 1080 PNG screenshot of 2,618,008 bytes to WebP at quality 90: 351,272 bytes.",
+    "A 600 × 400 PNG logo with transparent corners to WebP: 5,500 bytes, corners still transparent.",
+    "A 1280 × 1280 JPEG photo of 460,545 bytes to WebP at quality 90: 463,832 bytes, slightly larger.",
   ],
   sections: [
     {
       heading: "Which format to choose",
       id: "formats",
       body: [
-        "JPEG opens almost everywhere but has no transparency. PNG keeps every pixel exactly, which makes it the safe choice for screenshots and editing, but photos saved as PNG get very large. WebP keeps transparency and is often the smallest of the three; current browsers open it, though some older software does not.",
+        "JPEG opens almost everywhere but has no transparency. PNG is lossless, which makes it the safe choice for screenshots and editing, but photos saved as PNG get very large. WebP keeps transparency and is often the smallest of the three; current browsers open it, though some older software does not.",
       ],
       table: {
         head: ["Format", "Transparency", "Quality slider", "Good for"],
@@ -48,7 +47,7 @@ export default {
       heading: "Transparent backgrounds",
       id: "transparency",
       body: [
-        "PNG and WebP output keep transparent and semi-transparent pixels as they are. JPEG has no alpha channel, so the converter paints the canvas white before drawing the image, and the settings panel notes this when JPEG is selected.",
+        "PNG and WebP output keep transparency, including half-transparent edges. JPEG has no alpha channel, so the converter paints the canvas white before drawing the image, and the settings panel notes this when JPEG is selected.",
         "Converting a JPG to PNG or WebP does not make its background transparent. The JPG never had transparency, and this site has no background remover.",
       ],
       links: [

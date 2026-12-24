@@ -7,7 +7,7 @@ export default {
   h1: "Add Days to a Date",
   name: "Add days to a date",
   intro:
-    "This page opens the date calculator in Shift a date mode with Days selected. Pick a start date, type how many days to add, and get the new date. Type a minus sign to go back in time.",
+    "The start date is day 0, and weekends and holidays count like any other day. Shift a date with Days is already set: pick a start date, type how many days to add, and read the new date. Type a minus sign to go back in time.",
   steps: [
     "Pick the start date.",
     "Type the offset in Offset (±): 30 adds 30 days and -30 goes back 30 days.",

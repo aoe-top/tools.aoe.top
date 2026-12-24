@@ -3,10 +3,10 @@ import type { Article } from "../../types.ts";
 export default {
   title: "Date Calculator: Days Between Two Dates",
   metaDescription:
-    "Count the days, weeks and weekdays between two dates, or add and subtract days, weeks, months or years. Weekdays skip the start date; holidays still count.",
+    "Count the days, weeks and weekdays between two dates. Weekdays skip the start date and holidays still count; you can also shift a date.",
   h1: "Date Calculator",
   intro:
-    "Pick Date difference to measure the gap between two dates, or Shift a date to move a date forward or back. Every date is a whole calendar day in UTC, so time zones and daylight saving changes never add or drop an hour. The math runs in your browser and needs no account.",
+    "Pick Date difference to measure the gap between two dates, or Shift a date to move a date forward or back. Every date is a whole calendar day in UTC, so time zones and daylight saving changes never add or drop an hour. Dates you enter stay in your browser and are not put in the page address, and the calculator is free with no sign-up.",
   steps: [
     "Choose Date difference or Shift a date.",
     "For a difference, pick the start date and the end date. For a shift, pick the start date, type the offset and choose days, weeks, months or years.",
@@ -23,7 +23,6 @@ export default {
     "2027-01-01 to 2028-01-01 → 365 days, 52.1428571428571 weeks, 260 weekdays",
     "Monday 2027-01-04 to Monday 2027-01-11 → 7 days, 1 week, 5 weekdays",
     "2027-01-11 to 2027-01-04 → -7 days, -1 week, -5 weekdays",
-    "2027-01-15 shifted by 90 days → 2027-04-15",
   ],
   sections: [
     {
@@ -45,12 +44,6 @@ export default {
       ],
       links: [{ href: "/en/tools/date/add-days", text: "Add or subtract days from a date" }],
     },
-    {
-      heading: "Why use this calculator",
-      body: [
-        "Dates you enter stay in your browser; they are not sent to our server or put in the page address. There is no sign-up, it is free, and every rule it follows is written on this page.",
-      ],
-    },
   ],
   limits: [
     "Holidays are not excluded from the weekday count.",
@@ -68,10 +61,6 @@ export default {
     {
       q: "Does daylight saving time change the result?",
       a: "No. Each date is read as midnight UTC, so every day is exactly 24 hours here. 2027-03-13 to 2027-03-15 is 2 days, even though US clocks change on 2027-03-14.",
-    },
-    {
-      q: "How do I count back from a date?",
-      a: "Choose Shift a date and type a negative offset. -30 days from 2027-03-01 gives 2027-01-30.",
     },
   ],
 } satisfies Article;

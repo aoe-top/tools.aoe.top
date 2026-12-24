@@ -3,11 +3,11 @@ import type { Article } from "../../types.ts";
 export default {
   title: "Percent Off Calculator for Sale Prices",
   metaDescription:
-    "Sale price = original price × (1 − discount ÷ 100), so $80 at 25% off is $60. Sales tax is a second step on the sale price; no tax rates are built in.",
+    "Sale price = original price × (1 − discount ÷ 100), so $80 at 25% off is $60. Sales tax is not included; add it as a second step.",
   h1: "Percent Off Calculator",
   name: "Percent off",
   intro:
-    "This page opens the percentage calculator in Decrease by a percentage mode, which is the math behind a store discount. Enter the original price and the percent off to get the sale price. Treat the result as an estimate: the price at the register is the one that counts.",
+    "A store discount takes a percentage off the original price. That is the calculator's Decrease by a percentage mode, already selected here. Enter the original price and the percent off to get the sale price. Treat the result as an estimate: the price at the register is the one that counts.",
   steps: [
     "Enter the original price in Initial value, as a plain number such as 80 or 59.99.",
     "Enter the discount in Percentage (%), such as 25 for 25% off.",
