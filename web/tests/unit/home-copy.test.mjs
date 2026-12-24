@@ -6,6 +6,7 @@ import { labels } from "../../app/locales/ui.ts";
 import { related, relatedTo } from "../../app/related.ts";
 import { categories, ids, paths } from "../../app/registry.ts";
 import { metadata, resolvePage } from "../../app/site.ts";
+import { pageData } from "../../app/content/load.ts";
 
 const en = pageCopy.en;
 const t = labels("en");
@@ -89,11 +90,12 @@ test("each priority page links to at least three related tools from its own row"
   }
 });
 
-test("English indexable pages have unique titles and descriptions", () => {
+test("English indexable pages have unique titles and descriptions", async () => {
   const titles = new Map(),
     descriptions = new Map();
   for (const path of paths.filter((p) => p === "/en" || p.startsWith("/en/"))) {
-    const tags = metadata(path, "");
+    // Pass the loader data so long-form and variant pages use their own title, as in the build.
+    const tags = metadata(path, "", await pageData(resolvePage(path)));
     if (tags.find((m) => m.name === "robots").content !== "index,follow")
       continue;
     const title = tags[0].title,
