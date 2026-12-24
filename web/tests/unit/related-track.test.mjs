@@ -41,7 +41,7 @@ test("track keeps only coarse fields and never user content", () => {
       variant: "to-100kb",
       format: "webp",
       from: "png",
-      count: 3,
+      count: 2, // 2–5 is sent as its lower bound
       size: "1-10MB",
     },
   );
