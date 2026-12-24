@@ -77,9 +77,11 @@ export function useQueue(multiple: boolean) {
     setNotice(undefined);
   }
 
+  /** Runs `transform` on every readable file and resolves to the number of results. */
   async function run(transform: (source: Source, signal: AbortSignal) => Promise<Result>) {
     const sources = files.filter((entry): entry is Entry & { source: Source } => Boolean(entry.source));
-    if (!sources.length || inputTask.current || workTask.current) return;
+    if (!sources.length || inputTask.current || workTask.current) return 0;
+    let made = 0;
     const controller = new AbortController();
     workTask.current = controller;
     clearResults();
@@ -91,7 +93,10 @@ export function useQueue(multiple: boolean) {
         if (controller.signal.aborted) break;
         try {
           const result = await transform(entry.source, controller.signal);
-          if (!controller.signal.aborted) update(entry.id, { result });
+          if (!controller.signal.aborted) {
+            update(entry.id, { result });
+            made++;
+          }
         } catch (error) {
           if (!controller.signal.aborted) {
             update(entry.id, { failure: errorKey(error), miss: error instanceof TargetMissed ? error.report : undefined });
@@ -103,6 +108,7 @@ export function useQueue(multiple: boolean) {
       workTask.current = null;
       setActivity(undefined);
     }
+    return controller.signal.aborted ? 0 : made;
   }
 
   async function pack() {
@@ -222,7 +228,9 @@ export function bytesLabel(bytes: number, t: ImageTranslate, lang: string) {
   return fill(t("bytes"), { bytes: new Intl.NumberFormat(localeOf(lang)).format(bytes) });
 }
 
-export function FileQueue({ queue, t, lang, exact }: { queue: Queue; t: ImageTranslate; lang: string; exact?: boolean }) {
+export function FileQueue({ queue, t, lang, exact, onDownload }: {
+  queue: Queue; t: ImageTranslate; lang: string; exact?: boolean; onDownload?: (result: Result) => void;
+}) {
   if (!queue.files.length) return null;
   return <div className="xm-image-file-list">
     <div className="xm-image-row xm-image-list-header">
@@ -237,7 +245,8 @@ export function FileQueue({ queue, t, lang, exact }: { queue: Queue; t: ImageTra
           <span><strong>{entry.file.name}</strong><small>{entry.source && `${formatLabel(entry.source.format)} · `}
             {exact ? bytesLabel(entry.file.size, t, lang) : sizeLabel(entry.file.size, lang)}{entry.source && ` · ${entry.source.width} × ${entry.source.height}`}</small></span>
         </button>
-        {entry.result && <DownloadLink result={entry.result} t={t} compact />}
+        {entry.result && <DownloadLink result={entry.result} t={t} compact
+          onClick={onDownload && (() => onDownload(entry.result!))} />}
         <button className="xm-image-icon-button" type="button" disabled={queue.busy}
           aria-label={`${t("remove")} ${entry.file.name}`} onClick={() => queue.remove(entry.id)}><X size={18} /></button>
         {entry.result?.target && targetLines(entry.result.target, t, lang).map((line) => <p key={line} className="xm-image-note">{line}</p>)}
@@ -262,11 +271,11 @@ export function Preview({ title, blob, format, size, lang, accent, change, label
   </figure>;
 }
 
-export function DownloadLink({ result, t, compact, label }: {
-  result: Pick<Result, "blob" | "name">; t: ImageTranslate; compact?: boolean; label?: ImageMessage;
+export function DownloadLink({ result, t, compact, label, onClick }: {
+  result: Pick<Result, "blob" | "name">; t: ImageTranslate; compact?: boolean; label?: ImageMessage; onClick?: () => void;
 }) {
   const url = useBlobUrl(result.blob);
-  return url && <a className={compact ? "xm-image-icon-button" : "xm-image-button"} href={url} download={result.name}
+  return url && <a className={compact ? "xm-image-icon-button" : "xm-image-button"} href={url} download={result.name} onClick={onClick}
     aria-label={`${t(label ?? "download")} ${result.name}`} title={result.name}><Download size={17} />
     {!compact && t(label ?? "download")}</a>;
 }
@@ -311,7 +320,9 @@ export function Status({ queue, t }: { queue: Queue; t: ImageTranslate }) {
   </>;
 }
 
-export function Batch({ queue, t, name }: { queue: Queue; t: ImageTranslate; name: string }) {
+export function Batch({ queue, t, name, onDownload }: {
+  queue: Queue; t: ImageTranslate; name: string; onDownload?: (count: number) => void;
+}) {
   if (queue.results.length < 2) return null;
   return <button disabled={queue.busy} type="button" onClick={async () => {
     const archive = queue.archive ?? await queue.pack();
@@ -323,6 +334,7 @@ export function Batch({ queue, t, name }: { queue: Queue; t: ImageTranslate; nam
     document.body.append(link);
     link.click();
     link.remove();
+    onDownload?.(queue.results.length);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }}><Download size={17} />{t("batch")}</button>;
 }

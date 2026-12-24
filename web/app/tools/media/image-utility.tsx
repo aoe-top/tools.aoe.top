@@ -5,6 +5,7 @@ import { canvasBlob, clearCanvas, makeCanvas } from "./canvas";
 import { ImageError, scanImage, withSource, type Result, type Source } from "./image-core";
 import type { ImageMessage, ImageTranslate } from "./image-messages";
 import { CopyValue, DownloadLink, DropZone, Field, FileQueue, Layout, Preview, Status, useQueue } from "./image-ui";
+import { track } from "../../track";
 import { useBlobUrl } from "./shared";
 
 type Props = { t: ImageTranslate; lang: string };
@@ -114,6 +115,7 @@ export function QRGenerator({ t, lang }: Props) {
     setResult(undefined);
     setError(undefined);
     try {
+      track("tool_use", { tool: "qr-generator", format: "png" });
       const QRCode = await import("qrcode");
       const width = Number(size);
       const code = QRCode.create(text, { errorCorrectionLevel: correction });
@@ -124,6 +126,7 @@ export function QRGenerator({ t, lang }: Props) {
           color: { dark: foreground, light: background } });
         const blob = await canvasBlob(canvas, "image/png");
         setResult({ blob, name: "qrcode.png", size: { width: canvas.width, height: canvas.height } });
+        track("tool_success", { tool: "qr-generator", format: "png" });
       } finally { clearCanvas(canvas); }
     } catch {
       setError("qrInvalid");
@@ -153,7 +156,8 @@ export function QRGenerator({ t, lang }: Props) {
         <p className="xm-image-note">{t("qrColors")}</p>
         <div className="xm-image-actions">
           <button type="submit" className="xm-image-primary" disabled={!text.trim() || busy}><QrCode size={17} />{t(busy ? "working" : "generate")}</button>
-          {result && <DownloadLink result={result} t={t} />}
+          {result && <DownloadLink result={result} t={t}
+            onClick={() => track("download", { tool: "qr-generator", format: "png", count: 1 })} />}
         </div>
       </fieldset>
     </form>

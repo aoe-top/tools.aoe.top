@@ -8,18 +8,25 @@ import { compressToTarget, drawRotated, drawWatermark, ImageError, imageTypes, i
 import { fill, type ImageMessage, type ImageTranslate } from "./image-messages";
 import { Batch, bytesLabel, DownloadLink, DropZone, errorKey, Field, FileQueue, FormatField, Layout, localeOf, Preview, Range, Status,
   useQueue, type Queue } from "./image-ui";
+import { track } from "../../track";
+import type { Preset } from "../../content/types";
+import { extension, transformPreset, usage } from "./presets";
 import { useBlobUrl } from "./shared";
 import { targetBytes, targetPresets, targetUnits, type SizeMode, type TargetUnit } from "./target-size";
 
 type Props = { t: ImageTranslate; lang: string };
 type TransformId = "image-converter" | "image-compressor" | "image-resize";
 
-function WorkArea({ t, lang, queue, editor, exact }: Props & { queue: Queue; editor?: ReactNode; exact?: boolean }) {
+type Downloaded = (type: string, count?: number) => void;
+
+function WorkArea({ t, lang, queue, editor, exact, onDownload }: Props & {
+  queue: Queue; editor?: ReactNode; exact?: boolean; onDownload?: Downloaded;
+}) {
   const { source, result } = queue.active ?? {};
   const label = (blob: Blob) => exact ? bytesLabel(blob.size, t, lang) : undefined;
   return <>
     <DropZone t={t} onFiles={queue.add} multiple={!editor} disabled={queue.busy} />
-    <FileQueue t={t} lang={lang} queue={queue} exact={exact} />
+    <FileQueue t={t} lang={lang} queue={queue} exact={exact} onDownload={onDownload && (({ blob }) => onDownload(blob.type))} />
     {source && <section className="xm-image-previews" aria-label={t("preview")}>
       <h2>{t("preview")}</h2>
       <div className="xm-image-preview-grid">
@@ -53,16 +60,18 @@ function Options({ label, value, options, onChange, unavailable }: {
   </div></div>;
 }
 
-function Actions({ queue, t, label, name, onRun, blocked, icon }: {
+function Actions({ queue, t, label, name, onRun, blocked, icon, onDownload }: {
   queue: Queue; t: ImageTranslate; label: ImageMessage; name: string; onRun: () => void; blocked?: boolean; icon: ReactNode;
+  onDownload?: Downloaded;
 }) {
   return <>
     <Status queue={queue} t={t} />
     <div className="xm-image-actions">
       <button type="button" className="xm-image-primary" disabled={blocked || queue.busy || !queue.files.some((entry) => entry.source)}
         onClick={onRun}>{icon}{t(label)}</button>
-      {queue.active?.result && <DownloadLink result={queue.active.result} t={t} />}
-      <Batch queue={queue} t={t} name={name} />
+      {queue.active?.result && <DownloadLink result={queue.active.result} t={t}
+        onClick={onDownload && (() => onDownload(queue.active!.result!.blob.type))} />}
+      <Batch queue={queue} t={t} name={name} onDownload={onDownload && ((count) => onDownload("application/zip", count))} />
     </div>
   </>;
 }
@@ -103,15 +112,17 @@ function TargetFields({ t, lang, value, unit, bytes, onChange }: {
   </>;
 }
 
-export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
+export function TransformTool({ id, t, lang, preset }: Props & { id: TransformId; preset?: Preset }) {
   const queue = useQueue(true);
   const resize = id === "image-resize";
   const compress = id === "image-compressor";
-  const [format, setFormat] = useState<ImageFormat | "original">(resize ? "original" : compressorDefaults.format);
+  // A variant page's preset only sets the starting values (see presets.ts).
+  const [initial] = useState(() => transformPreset(id, preset));
+  const [format, setFormat] = useState<ImageFormat | "original">(initial.format ?? (resize ? "original" : compressorDefaults.format));
   const [quality, setQuality] = useState(compress ? compressorDefaults.quality : 90);
-  const [sizeMode, setSizeMode] = useState<SizeMode>(compressorDefaults.sizeMode);
-  const [targetValue, setTargetValue] = useState(compressorDefaults.targetValue);
-  const [targetUnit, setTargetUnit] = useState<TargetUnit>(compressorDefaults.targetUnit);
+  const [sizeMode, setSizeMode] = useState<SizeMode>(initial.sizeMode ?? compressorDefaults.sizeMode);
+  const [targetValue, setTargetValue] = useState(initial.targetValue ?? compressorDefaults.targetValue);
+  const [targetUnit, setTargetUnit] = useState<TargetUnit>(initial.targetUnit ?? compressorDefaults.targetUnit);
   const targetMode = compress && sizeMode === "target";
   const limit = targetMode ? safeTargetBytes(targetValue, targetUnit) : undefined;
   const lossy = format === "image/jpeg" || format === "image/webp" ? format : undefined;
@@ -139,8 +150,10 @@ export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
   const valid = !resize || (mode === "percent" ? Number(percent) >= 1 && Number(percent) <= 1600
     : (ratio && driver === "height" || validDimension(inputWidth)) && (ratio && driver === "width" || validDimension(inputHeight)));
   const edit = (fn: () => void) => { fn(); queue.clearResults(); };
+  const downloaded: Downloaded = (type, count = 1) =>
+    track("download", { tool: id, format: type === "application/zip" ? "zip" : extension(type), count });
 
-  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} exact={targetMode} />}>
+  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} exact={targetMode} onDownload={downloaded} />}>
     <fieldset disabled={queue.busy}>
       <FormatField format={format} onChange={(value) => edit(() => setFormat(value))} t={t} same={resize}
         unavailable={targetMode ? ["image/png"] : undefined} />
@@ -172,17 +185,23 @@ export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
         {!!target && valid && <output className="xm-image-note">{target.width} × {target.height}</output>}
       </>}
     </fieldset>
-    <Actions queue={queue} t={t} label={resize ? "resize" : compress ? "compress" : "run"} name={id}
+    <Actions queue={queue} t={t} label={resize ? "resize" : compress ? "compress" : "run"} name={id} onDownload={downloaded}
       blocked={!valid || targetMode && (!lossy || limit === undefined)}
-      icon={resize ? <Maximize size={17} /> : <WandSparkles size={17} />} onRun={() => void queue.run((source, signal) => {
-        if (targetMode) {
-          if (!lossy || limit === undefined) return Promise.reject(new ImageError("invalidData"));
-          return compressToTarget(source, lossy, limit, suffix, signal);
-        }
-        const target = sizeFor(source);
-        return withSource(source, (image) => renderImage(source, format === "original" ? source.format : format, target,
-          quality, suffix, (context) => context.drawImage(image, 0, 0, target.width, target.height)));
-      })} />
+      icon={resize ? <Maximize size={17} /> : <WandSparkles size={17} />} onRun={() => void (async () => {
+        const inputs = queue.files.flatMap(({ source }) => source ? [{ size: source.file.size, type: source.format }] : []);
+        const props = usage(id, inputs, format);
+        track("tool_use", props);
+        const made = await queue.run((source, signal) => {
+          if (targetMode) {
+            if (!lossy || limit === undefined) return Promise.reject(new ImageError("invalidData"));
+            return compressToTarget(source, lossy, limit, suffix, signal);
+          }
+          const target = sizeFor(source);
+          return withSource(source, (image) => renderImage(source, format === "original" ? source.format : format, target,
+            quality, suffix, (context) => context.drawImage(image, 0, 0, target.width, target.height)));
+        });
+        if (made) track("tool_success", { ...props, count: made });
+      })()} />
   </Layout>;
 }
 
