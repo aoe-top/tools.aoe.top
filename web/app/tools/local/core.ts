@@ -43,7 +43,7 @@ export const unitGroups = {
   volume: { mL: 0.001, L: 1, 'cm³': 0.001, 'm³': 1000, 'fl oz (US)': 0.0295735295625, 'cup (US)': 0.2365882365, 'qt (US)': 0.946352946, 'gal (US)': 3.785411784, 'gal (UK)': 4.54609 },
   speed: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704, 'ft/s': 0.3048, kn: 1852 / 3600 },
   duration: { ms: 0.001, s: 1, min: 60, h: 3600, d: 86400, wk: 604800 },
-  pressure: { Pa: 1, kPa: 1000, MPa: 1e6, hPa: 100, bar: 1e5, atm: 101325, psi: 6894.757293168, Torr: 101325 / 760 },
+  pressure: { Pa: 1, kPa: 1000, MPa: 1e6, hPa: 100, bar: 1e5, atm: 101325, psi: 6894.757293168361, Torr: 101325 / 760 },
   energy: { J: 1, kJ: 1000, cal: 4.184, kcal: 4184, Wh: 3600, kWh: 3600000, 'BTU (IT)': 1055.05585262 },
   angle: { '°': Math.PI / 180, rad: 1, gon: Math.PI / 200, rev: Math.PI * 2 },
 } as const;

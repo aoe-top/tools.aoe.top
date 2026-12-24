@@ -9,7 +9,7 @@ export default {
   h1: "Convert WebP or JPG to PNG",
   name: "WebP or JPG to PNG",
   intro:
-    "PNG opens in almost every image editor and keeps transparency. This page opens the converter with PNG selected, so WebP or JPG images are saved as lossless .png files with no quality to choose. Files are converted in your browser and never uploaded.",
+    "PNG opens in almost every image editor and keeps transparency. With PNG already selected, WebP or JPG images are saved as lossless .png files with no quality to choose. Files are converted in your browser and never uploaded. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Add WebP or JPG images. PNG files work too if you want to save them again.",
     "PNG is already selected. There is no quality slider, because PNG is lossless.",
@@ -31,7 +31,7 @@ export default {
       heading: "JPG to PNG",
       id: "jpg-to-png",
       body: [
-        "A JPG converts to PNG the same way. The PNG keeps exactly the pixels the JPG had, compression artifacts included, so it does not look better. It is simply safe from further loss when you edit and save it again.",
+        "A JPG converts to PNG the same way. The PNG keeps the pixels as your browser decoded them, compression artifacts included, so it does not look better. It is simply safe from further loss when you edit and save it again.",
         "Converting does not make a JPG's background transparent. JPG files have no transparency to keep, and this site has no background remover.",
       ],
       links: [{ href: "/en/tools/image-converter#transparency", text: "Transparent backgrounds" }],
@@ -59,11 +59,11 @@ export default {
   faq: [
     {
       q: "Does WebP to PNG lose quality?",
-      a: "No further loss. The PNG stores the decoded WebP pixels exactly. Detail that a lossy WebP already dropped does not come back.",
+      a: "No further loss. The PNG stores the pixels as your browser decoded them. Detail that a lossy WebP already dropped does not come back.",
     },
     {
       q: "Will my transparent WebP stay transparent?",
-      a: "Yes. Transparent and semi-transparent pixels are kept as they are in the PNG.",
+      a: "Yes. Transparency is kept, including half-transparent edges.",
     },
     {
       q: "Can I make the PNG smaller?",

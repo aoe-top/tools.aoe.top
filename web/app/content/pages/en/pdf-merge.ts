@@ -54,7 +54,7 @@ export default {
   faq: [
     {
       q: "How many PDFs can I merge at once?",
-      a: "The tool sets no limit. Add as many as you need; they are joined top to bottom as listed under Merge order. Big batches use more memory, so on a phone it can help to merge in a few rounds.",
+      a: "The tool sets no limit, so add as many as you need. Big batches use more memory, so on a phone it can help to merge in a few rounds.",
     },
     {
       q: "Will the merged PDF look different from the originals?",

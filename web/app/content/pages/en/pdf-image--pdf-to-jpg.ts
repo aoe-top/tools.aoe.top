@@ -7,7 +7,7 @@ export default {
   h1: "Convert PDF to JPG",
   name: "PDF to JPG",
   intro:
-    "This page opens the PDF to image tool with JPEG already selected. Each page you pick is saved as its own .jpg file. JPGs stay small for pages full of photos, and nearly every app, website and phone accepts them. The pages are drawn in your browser, so your PDF is not uploaded.",
+    "JPGs stay small for pages full of photos, and nearly every app, website and phone accepts them. JPEG is already chosen under Format, and each page you pick is saved as its own .jpg file. The pages are drawn in your browser, so your PDF is not uploaded.",
   steps: [
     "Click Choose files and add your PDF. You can add more than one.",
     "Leave Page range empty to convert every page, or type the pages you want, such as 1, 3-5.",
@@ -48,6 +48,7 @@ export default {
     "Text in a JPG is part of the picture. You can't select or search it.",
     "One image per page. The tool can't stitch pages into one long image.",
     "Password-protected PDFs can't be opened.",
+    "Each page is drawn in memory at the scale you pick. On a phone, start at 2× and go higher only if you need to.",
   ],
   faq: [
     {
@@ -57,10 +58,6 @@ export default {
     {
       q: "Can I convert all pages at once?",
       a: "Yes. Leave Page range empty. Each page becomes its own JPG, named after the PDF with the page number at the end, and Download all (ZIP) saves them in one archive.",
-    },
-    {
-      q: "Does it work on a phone?",
-      a: "Yes, in a current mobile browser. Each page is drawn in memory, so start with 2× on a phone and go higher only if you need to.",
     },
   ],
 } satisfies Article;

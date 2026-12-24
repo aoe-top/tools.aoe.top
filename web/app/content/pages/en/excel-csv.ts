@@ -9,7 +9,7 @@ export default {
     "Add an .xlsx workbook and get plain CSV files that other software can import. Export one worksheet or all of them at once. The file is read by a background worker in your browser, so your spreadsheet is never uploaded.",
   steps: [
     "Keep the direction on Excel → CSV. Click Choose files and add one or more .xlsx files.",
-    "Enter a Worksheet number: 1 for the first sheet, 2 for the second, and so on.",
+    "Enter a Worksheet number: 1 for the first sheet, 2 for the second, and so on. It starts at 0, which exports every sheet.",
     "Under CSV encoding, keep UTF-8 BOM if the file will be opened in Excel, or choose UTF-8 for other software.",
     "Leave Escape spreadsheet formulas on unless a column must keep a leading =, +, - or @.",
     "Click Convert, then download each CSV, or all of them as a ZIP.",
@@ -31,7 +31,7 @@ export default {
         "A CSV holds values, not formatting. Numbers are written as stored, without currency signs, thousands separators or percent signs.",
         "Each formula is written as the result Excel saved with the file. A formula with no saved result, which happens with files made by some scripts, comes out empty.",
         "Dates become ISO 8601 text in UTC, whatever format the cell shows. Rich text keeps its words but loses bold and colors, and error values such as #DIV/0! are written as text.",
-        "Values are separated by commas, and rows end with a Windows line break (CRLF). Empty rows inside a sheet stay as empty lines, so row numbers still match.",
+        "Values are separated by commas, and rows end with a Windows line break (CRLF). Empty rows inside a sheet are kept as rows of empty cells, so row numbers still match.",
       ],
       table: {
         head: ["Excel shows", "CSV gets"],

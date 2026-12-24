@@ -5,10 +5,10 @@ import type { Article } from "../../types.ts";
 export default {
   title: "Compress Images Without Uploading Them",
   metaDescription:
-    "Make JPG, PNG and WebP files smaller on your device. Set a quality, or a size limit such as 100 KB, and download a batch as one ZIP.",
+    "Compress JPG, PNG and WebP images on your device. Set a quality or a target file size, and download a batch as one ZIP.",
   h1: "Compress Images in Your Browser",
   intro:
-    "This compressor encodes your images again inside the browser tab, so the files never leave your device. Trade quality for size with a slider, or give it a size limit and let it find the quality for you. It is free, with no account and no watermark.",
+    "This compressor encodes your images again inside the browser tab, so the files never leave your device. Trade quality for size with a slider, or give it a size limit and let it find the quality for you. It is free, with no account and no watermark. The byte counts below were measured in Chromium 160 on 2026-12-24; other browsers' encoders give different sizes.",
   steps: [
     "Drop one or more JPG, PNG or WebP images on the page, or click Choose images.",
     "Pick the output format. WebP is selected when the page opens; JPEG works almost everywhere; PNG is lossless.",
@@ -26,7 +26,6 @@ export default {
     "A 1280 × 1280 JPEG photo of 460,545 bytes, saved as WebP at quality 82: 313,364 bytes, 32% smaller.",
     "The same photo as JPEG at quality 60: 230,747 bytes, about half the original.",
     "A 1920 × 1080 PNG screenshot of 2,618,008 bytes, saved as WebP at quality 82: 231,774 bytes, 91% smaller.",
-    "The same photo with a 100 KB target: a 99,152-byte WebP at quality 27, still 1280 × 1280.",
   ],
   sections: [
     {
@@ -54,18 +53,17 @@ export default {
       heading: "Compress to a size limit",
       id: "target-size",
       body: [
-        "Choose Target size to enter a limit in KB or MB, or tap 50 KB, 100 KB, 200 KB, 500 KB or 1 MB. Here 1 KB means 1,000 bytes.",
-        "The tool looks for the highest quality that stays under the limit and scales the image down only when even quality 10 is too big. If an image still cannot fit, it says Target not reached and saves no file for it.",
+        "Choose Target size and enter a limit in KB or MB, and the tool looks for the highest quality that fits.",
       ],
       links: [
-        { href: "/en/tools/image-compressor/target-size#how-it-works", text: "How the size search works" },
+        { href: "/en/tools/image-compressor/target-size", text: "Compress an image to a target size" },
       ],
     },
     {
       heading: "Compressing PNG files",
       id: "png",
       body: [
-        "PNG is lossless, so there is no quality setting: the output keeps every pixel and any transparency. The browser's PNG encoder does not try hard to squeeze files, so a PNG saved again as PNG is often no smaller. Our 1920 × 1080 screenshot grew from 2,618,008 to 3,190,099 bytes.",
+        "PNG is lossless, so there is no quality setting, and transparency is kept. The browser's PNG encoder does not try hard to squeeze files, so a PNG saved again as PNG is often no smaller. Our 1920 × 1080 screenshot grew from 2,618,008 to 3,190,099 bytes.",
         "To make a PNG much smaller, save it as WebP, which keeps transparency, or as JPEG if nothing in it is transparent. Lossy PNG compression that reduces the color palette is not available here.",
       ],
       links: [

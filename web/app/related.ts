@@ -55,7 +55,6 @@ export const related: Readonly<Record<string, readonly string[]>> = {
     "image-resize",
     "image-compressor",
     "image-crop",
-    "qr-generator",
   ],
   "color-picker": ["color-converter", "css-formatter", "image-crop"],
   // QR codes: encode the link, check the result, then place the PNG on an image or in a PDF.
@@ -64,8 +63,8 @@ export const related: Readonly<Record<string, readonly string[]>> = {
   // Everyday math.
   percent: ["calculator", "units", "date"],
   date: ["timestamp", "units", "calculator"],
-  units: ["storage", "calculator", "percent", "base-converter"],
-  timestamp: ["date", "units", "json-formatter"],
+  units: ["storage", "calculator", "percent"],
+  timestamp: ["date", "json-formatter"],
   // JSON payloads: convert, compare and decode what they carry.
   "json-formatter": ["json-yaml", "csv-json", "diff", "base64"],
 };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { pageCopy } from "../../app/locales/meta.ts";
 import { catalog } from "../../app/locales/catalog.ts";
@@ -67,15 +68,26 @@ test("home copy does not claim every tool is local and names the two that use th
     copy,
     /\b(all|every|each)( of our| \d+)? tools? (run|work|stay)/i,
   );
-  assert.match(en.homeIntro, new RegExp(`\\b${ids.length} tools\\b`));
-  assert.match(
-    en.homeIntro,
-    new RegExp(`\\b${ids.length - 2} of them run entirely in your browser`),
-  );
-  for (const id of ["ip", "whois"])
-    assert.ok(en.homeIntro.includes(name(id)), id);
   assert.ok(en.categories.network.intro.includes(name("ip")));
   assert.ok(en.categories.network.intro.includes(name("whois")));
+});
+
+test("the two tool counts in the home intro are worked out from the registry", async () => {
+  const [, total, local] =
+    /\b(\d+) tools\b.*?\b(\d+) of them run entirely in your browser/.exec(en.homeIntro) ?? [];
+  // The tools the intro says send input to the server, found by their catalog names.
+  const named = /Only (.+?) send what you enter/.exec(en.homeIntro)?.[1] ?? "";
+  const server = ids.filter((id) => named.includes(name(id)));
+  assert.deepEqual(server, ["ip", "whois"]);
+  assert.equal(Number(total), ids.length);
+  assert.equal(Number(local), ids.length - server.length);
+  // Only the network tools' file calls the site's API, so no other tool is missing from that list.
+  const root = new URL("../../app/tools/", import.meta.url);
+  const callers = [];
+  for (const file of await readdir(root, { recursive: true }))
+    if (/\.tsx?$/.test(file) && (await readFile(new URL(file, root), "utf8")).includes("/api/v1/"))
+      callers.push(file);
+  assert.deepEqual(callers, ["network/index.tsx"]);
 });
 
 test("each priority page links to at least three related tools from its own row", () => {

@@ -7,7 +7,7 @@ export default {
   h1: "Fahrenheit to Celsius",
   name: "Fahrenheit to Celsius",
   intro:
-    "This page opens the unit converter with Temperature, °F and °C selected. Type a Fahrenheit value and read the Celsius result; kelvins appear under Other units. Temperature needs a formula rather than a single factor, because the two scales start from different zero points.",
+    "Fahrenheit and Celsius start from different zero points, so converting between them takes a formula rather than a single factor. Temperature, °F and °C are preselected, so type a Fahrenheit value and read the Celsius result, with kelvins under Other units.",
   steps: [
     "Type the temperature in °F in the Value field. It starts at 68.",
     "Read the °C value in Result. It updates as you type.",
@@ -16,12 +16,14 @@ export default {
   ],
   useCases: [
     "Weather: 50 °F is 10 °C and 77 °F is 25 °C.",
-    "Body temperature: 98.6 °F is 37 °C, and 100 °F is 37.7777777777778 °C.",
-    "Ovens: 350 °F is 176.666666666667 °C, which recipes usually round.",
+    "Body temperature: 98.6 °F is 37 °C, and 100 °F is about 37.8 °C.",
+    "Ovens: 350 °F is about 176.7 °C, which recipes usually round.",
   ],
   examples: [
     "-40 °F → -40 °C",
     "0 °F → -17.7777777777778 °C",
+    "100 °F → 37.7777777777778 °C",
+    "350 °F → 176.666666666667 °C",
     "212 °F → 100 °C",
     "-459.67 °F → -273.15 °C, which is 0 K",
   ],
@@ -75,7 +77,7 @@ export default {
     "Values below -459.67 °F are rejected as out of range.",
     "Results show up to 15 significant digits, such as 37.7777777777778. Round as you need.",
     "Only °C, °F and K. Rankine and other scales are not included.",
-    "It converts temperatures, not temperature differences. Entering 18 °F gives -7.77777777777778 °C, even though a change of 18 °F equals a change of 10 °C.",
+    "It converts temperatures, not temperature differences. Entering 18 °F gives about -7.8 °C, even though a change of 18 °F equals a change of 10 °C.",
     "The converter only changes the scale. For medical questions, ask a doctor.",
   ],
   faq: [
