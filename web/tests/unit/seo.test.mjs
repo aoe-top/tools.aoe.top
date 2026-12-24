@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  checkAnchors,
+  checkUnique,
   checkFaq,
   checkPage,
   jsonLd,
@@ -124,5 +126,91 @@ test("page checks count hreflang per page and keep noindex pages out of the site
         known,
       ),
     /Incomplete SEO/,
+  );
+});
+
+test("indexable pages of one language need their own title and description", () => {
+  const doc = (title, desc) =>
+    `<head><title>${title}</title><meta name="description" content="${desc}"/></head>`;
+  const pages = [
+    { path: "/en/tools/a", html: doc("A", "Alpha") },
+    { path: "/en/tools/b", html: doc("B", "Beta") },
+  ];
+  checkUnique(pages, []);
+  assert.throws(
+    () =>
+      checkUnique(
+        [...pages, { path: "/en/tools/c", html: doc("A", "Gamma") }],
+        [],
+      ),
+    /Duplicate title on \/en\/tools\/a and \/en\/tools\/c/,
+  );
+  assert.throws(
+    () =>
+      checkUnique(
+        [...pages, { path: "/en/tools/c", html: doc("C", "Beta") }],
+        [],
+      ),
+    /Duplicate description on \/en\/tools\/b and \/en\/tools\/c/,
+  );
+  // Only the listed pair may share a value.
+  const pair = [["/en/tools/a", "/en/tools/c"]];
+  checkUnique(
+    [...pages, { path: "/en/tools/c", html: doc("A", "Gamma") }],
+    pair,
+  );
+  assert.throws(
+    () =>
+      checkUnique(
+        [...pages, { path: "/en/tools/d", html: doc("A", "Delta") }],
+        pair,
+      ),
+    /Duplicate title/,
+  );
+});
+
+test("same-site #id links must reach an id that exists on the target page", () => {
+  const page = (path, body) => ({
+    path,
+    html: `<html><head></head><body>${body}</body></html>`,
+  });
+  const target = page("/en/tools/a", '<h2 id="dpi">DPI</h2>');
+  checkAnchors(
+    [
+      target,
+      page(
+        "/en/tools/b",
+        '<a href="/en/tools/a#dpi">x</a><a href="https://tools.aoe.top/en/tools/a#dpi">y</a>',
+      ),
+      page(
+        "/en/tools/c",
+        '<h2 id="top">T</h2><a href="#top">z</a><a href="https://example.com/#nope">w</a>',
+      ),
+    ],
+    base,
+  );
+  assert.throws(
+    () =>
+      checkAnchors(
+        [target, page("/en/tools/b", '<a href="/en/tools/a#nope">x</a>')],
+        base,
+      ),
+    /Broken anchor on \/en\/tools\/b: \/en\/tools\/a#nope \(no id "nope" on \/en\/tools\/a\)/,
+  );
+  assert.throws(
+    () =>
+      checkAnchors(
+        [target, page("/en/tools/b", '<a href="/en/tools/zzz#dpi">x</a>')],
+        base,
+      ),
+    /Broken anchor/,
+  );
+  assert.throws(
+    () =>
+      checkAnchors(
+        [page("/en/tools/a", '<h2 id="x"></h2><p id="x"></p>')],
+        base,
+      ),
+    /Duplicate id "x" on \/en\/tools\/a/,
   );
 });

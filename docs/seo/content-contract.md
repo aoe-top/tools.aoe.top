@@ -16,7 +16,6 @@
 - 正文文件名带工具 ID，各组只建自己分类工具的文件，所以不会撞文件。
 - 平台文件不要改：`registry.ts`、`site.ts`、`page.tsx`、`root.tsx`、`styles.css`、`components/content.tsx`、`components/directory.tsx`、`content/index.ts`、`content/load.ts`、`content/types.ts`、`locales/ui.ts`、`scripts/seo.mjs`、`react-router.config.ts`。需要改时先报 question。
 - `media/shared.tsx`、`media/i18n.ts` 被办公组引用，图片组不要改它们现有的导出。`tools/local/index.tsx` 同时挂着加密类工具，计算组改它时只动计算类的分支。
-- Go 端 4 段路径由另一个任务改：`build/client/{lang}/tools/{tool}/{variant}/index.html` 存在时返回 200，否则 404。合并前，变体页只能用静态服务查看（见第 9 节）。
 
 ## 2. 两种页面
 
@@ -42,10 +41,11 @@ export const media: readonly Entry[] = [
   { tool: "image-compressor", langs: ["en"], updated: "2026-12-28" },
   {
     tool: "image-compressor",
-    variant: "compress-jpeg-to-100kb",
+    variant: "target-size",
     langs: ["en"],
     updated: "2026-12-28",
-    preset: { format: "jpeg", targetKB: 100 },
+    // 键名用 sizeMode、targetValue、targetUnit；取值以 tools/media 的实现为准
+    preset: { sizeMode: "target", targetValue: 100, targetUnit: "KB" },
   },
 ];
 ```
@@ -53,21 +53,38 @@ export const media: readonly Entry[] = [
 第二步，建正文文件。默认导出一个 `Article`。
 
 ```ts
-// web/app/content/pages/en/image-compressor--compress-jpeg-to-100kb.ts
+// web/app/content/pages/en/image-compressor--target-size.ts
 import type { Article } from "../../types.ts";
 
 export default {
-  title: "Compress JPEG to 100KB Online",
-  metaDescription: "…（50–160 个字符）",
-  h1: "Compress a JPEG to 100KB",
-  name: "JPEG to 100KB", // 可选，链接和面包屑用的短名，默认用 h1
+  title: "Compress an Image to a Target File Size", // 不含品牌，最多 43 个字符
+  metaDescription: "…（50–160 个字符，写本页首屏要讲的独立事实）",
+  h1: "Compress an Image to a Target Size",
+  name: "Target file size", // 可选，链接和面包屑用的短名，默认用 h1
   intro: "…",
   steps: ["…", "…"],
   useCases: ["…"], // useCases 和 examples 至少有一个
   examples: ["photo.jpg 2.4 MB → 98 KB"],
   limits: ["…"],
   faq: [{ q: "…", a: "…" }],
-  sections: [{ heading: "…", body: ["段落一", "段落二"] }], // 可选
+  sections: [
+    // 可选
+    {
+      heading: "Common size limits",
+      id: "file-size", // 可选，渲染成 <h2 id="file-size">
+      body: ["段落一", "段落二"],
+      table: {
+        // 可选，纯文本，每行列数等于表头
+        head: ["Where", "Limit"],
+        rows: [["…", "…"]],
+      },
+      links: [
+        // 可选，渲染在正文和表格下面
+        { href: "/en/tools/image-resize#…", text: "…" }, // 本组页面可以带锚点
+        { href: "/en/tools/pdf-image", text: "…" }, // 跨组只连不带锚点的路径
+      ],
+    },
+  ],
 } satisfies Article;
 ```
 
@@ -85,17 +102,35 @@ export default {
 | `variant` | 可选。小写字母、数字和连字符，如 `png-to-jpg` |
 | `langs` | 有真实正文的语言，如 `["en"]`。不要为没写的语言列代码 |
 | `updated` | `YYYY-MM-DD`，真实日期，不能晚于今天。写进站点地图的 `<lastmod>`，并在页面显示“Updated” |
-| `preset` | 只给变体页。键值对，值只能是字符串、数字或布尔值 |
+| `preset` | 只给变体页。键值对，值只能是字符串、数字或布尔值，不能用数组或对象。单位对用 `from` 和 `to` 两个键，如 `{ from: "°F", to: "°C" }` |
 
 正文（`Article`）
 
 - 只写纯文本。页面会转义所有字符，HTML 标签会原样显示出来。
-- `title` 不含品牌，站点会自动加 ` · XiaoMo Toolbox`，最长 65 个字符。`metaDescription` 50 到 160 个字符。
-- 同一语言里，每页的 `title` 和 `h1` 不能重复。
-- `faq` 的问题不能重复。不要写评分、评论数、下载量、用户数，也不要编作者或审核人身份。
+- `title` 不含品牌（`XiaoMo Toolbox`、`小莫工具箱`），站点会自动加 ` · XiaoMo Toolbox`，最长 43 个字符。keyword-map 的 Title 列带品牌，抄过来时要去掉。
+- `metaDescription` 50 到 160 个字符。它就是 H1 下的副标题，也是首屏唯一的正文，本页要先讲的独立事实写在这里。`intro` 在工具下面。
+- 同一语言里，每页的 `title` 和 `h1` 不能重复。构建还会检查所有可索引页的 `<title>` 和 description 都不重复，包括没有长文的旧页。
+- `faq` 的问题不能重复。FAQ 会自动追加本工具短指南的问答和 "Where is my data processed?"，正文里不要再写意思相同的问题。
+- 不要写评分、评论数、下载量、用户数，也不要编作者或审核人身份。
+
+`sections` 的每一节（`Section`）
+
+| 字段 | 规则 |
+| --- | --- |
+| `heading` | 必填，渲染成 `<h2>` |
+| `body` | 必填，段落列表 |
+| `id` | 可选。只能是小写字母、数字和连字符（`^[a-z0-9]+(?:-[a-z0-9]+)*$`），同一页内唯一，不能用站点自带的 `card-`、`radix-` 开头。渲染成 `<h2 id>`，网址 `#id` 指向这一节 |
+| `table` | 可选。`{ head: string[]; rows: string[][] }`，单元格只放纯文本且不能为空，每行列数等于表头。渲染成 `<table>`，表头是 `th scope="col"`。窄屏时只有表格横向滚动，单元格不换行，所以内容要短 |
+| `links` | 可选。`{ href: string; text: string }[]`，渲染在正文和表格下面 |
+
+`links` 的 `href`
+
+- 只能是 `registry.ts` 的 `paths` 里的站内路径，语言和本页相同，所以 en 页只连 `/en/...`。不要写域名、查询参数或结尾斜杠。
+- 可以带 `#id`，锚点也只能是小写 slug。
+- 锚点链接只连本组的页面，也就是同一分类的工具页或变体页，并且目标页要有这个 `id`。跨组只连不带锚点的路径，别组改锚点时不会把你的链接弄坏。
 - 清单行和正文都只能用可擦除的 TypeScript 语法，相对导入要带 `.ts`，不要导入 `site.ts` 或 `locales/ui.ts`。Node 要能直接导入这些文件。
 
-单测会检查以上规则。正文缺失时构建失败。
+单测会检查以上规则，包括未知路径、格式不对的锚点、跨组锚点和不存在的 `id`。正文缺失时构建失败。构建时 `seo.mjs` 再核对一次：页面里每个站内 `#id` 链接都要指向目标页上真实存在的 `id`，同一页的 `id` 不能重复。
 
 ## 5. 页面上怎么显示
 
@@ -104,7 +139,7 @@ export default {
 | `title`、`metaDescription` | `<title>`、`description`、`og:*`、WebApplication 描述。`metaDescription` 也是 H1 下的副标题 |
 | `h1` | 页面唯一 H1，只覆盖本页，卡片、搜索和其他语言仍用 `catalog.ts` 的名称 |
 | `intro`、`steps` | 工作区下方，先 `intro`，再“How to use”编号步骤 |
-| `useCases`、`examples`、`sections`、`limits` | 按这个顺序排在步骤后面 |
+| `useCases`、`examples`、`sections`、`limits` | 按这个顺序排在步骤后面。每一节依次是 `<h2 id>`、段落、表格、链接列表 |
 | `faq` | “FAQ”折叠列表，第一项展开 |
 | `updated` | 正文末尾的“Updated 日期”。`site-profile.ts` 填了作者名时追加作者 |
 
@@ -131,7 +166,7 @@ export default function ImageWorkspace({ id, lang, preset }: { id: string; lang:
 }
 ```
 
-- 键名由各组自己定，并在本组工具目录里写注释。
+- 键名由各组自己定，并在本组工具目录里写注释。值只收字符串、数字和布尔值；单位对用 `from` 和 `to` 两个键。
 - 预设只设定初始值，用户仍能修改。不认识的键要忽略。
 - 不要另外读网址查询参数，避免多个网址出现同一内容。
 - 父工具页不传 `preset`。
@@ -189,10 +224,11 @@ export const pageCopy = {
 | --- | --- |
 | `yarn --cwd web typecheck` | TypeScript |
 | `yarn --cwd web test` | 原有单测和 `web/tests/unit/*.test.mjs`：清单与正文规则、变体解析、hreflang、JSON-LD、FAQ、lastmod、related、track |
-| `yarn --cwd web build` | 构建 `build/client`，`seo.mjs` 逐页核对 canonical、H1、JSON-LD、按页 hreflang、FAQ 可见性，再写站点地图 |
+| `yarn --cwd web build` | 构建 `build/client`，`seo.mjs` 逐页核对 canonical、H1、JSON-LD、按页 hreflang、FAQ 可见性；同一语言可索引页的 title 和 description 不重复；站内 `#id` 链接的目标存在。有问题就失败，并打印两边的路径。最后写站点地图 |
 | `yarn --cwd web test:seo` | 用测试专用页构建到 `build/seo-fixture`，检查整条链 |
 
 - 新单测放 `web/tests/unit/*.test.mjs`。浏览器测试文件不要用这个后缀。
+- 重复检查目前只放行一对旧页：`/de/category/calculate` 和 `/de/tools/calculator` 的 title 都是 "Rechner · XiaoMo Toolbox"。在 `locales/meta.ts` 给德语计算分类写单独的 `title` 后，删掉 `seo.mjs` 里的 `knownDuplicates`。
 - 浏览器回归需要 Go 服务，见 README。`tests/site.browser.mjs` 和 `tests/locales.browser.mjs` 的页面数、hreflang 数都从 registry 推出，加页不用改测试。`locales.browser.mjs` 会核对长文的 H1、步骤和问答，并检查每页只有一个“How to use”。
 - 查看页面和 CLS：`BASE_URL=http://127.0.0.1:<端口> node web/scripts/preview.mjs en/tools/<tool>/<variant>`，输出标题、页面宽度和 `cls`，截图在 `/tmp/xm-*.png`。
 - 测试专用页在 `web/app/content/fixture/`，只在 `VITE_SEO_FIXTURE=1` 时生成，产物放 `build/seo-fixture`，不进 `build/client` 和正式站点地图。不要在这里放正式内容。

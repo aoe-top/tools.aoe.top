@@ -1282,6 +1282,42 @@ main > * {
 .info .byline {
   font-size: 13px;
 }
+/* Long-form tables: the wrapper scrolls sideways, the page never does. */
+.article {
+  min-width: 0;
+}
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.table-scroll table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.table-scroll th,
+.table-scroll td {
+  padding: 8px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+.table-scroll th {
+  font-weight: 600;
+  background: var(--soft);
+}
+.table-scroll tr:last-child td {
+  border-bottom: 0;
+}
+.table-scroll td {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .toast {
   position: fixed;
   bottom: 100px;
