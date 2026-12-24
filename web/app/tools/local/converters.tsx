@@ -1,12 +1,14 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { colord, extend } from 'colord';
 import names from 'colord/plugins/names';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { track } from '../../track';
 import { convertUnit, decimal, displayNumber, fail, parseBase, storageUnits, ToolProblem, unitGroups } from './core';
 import type { UnitGroup } from './core';
 import type { Message } from './i18n';
+import { unitPreset } from './presets';
 import { CopyButton, Feedback, Results, Select, TextField } from './workspace';
-import type { ToolProps } from './workspace';
+import type { CalcProps, ToolProps } from './workspace';
 
 const unitDefaults: Record<UnitGroup | 'storage', readonly [string, string]> = {
   length: ['km', 'm'], area: ['m²', 'cm²'], mass: ['kg', 'g'], temperature: ['°C', '°F'],
@@ -15,14 +17,20 @@ const unitDefaults: Record<UnitGroup | 'storage', readonly [string, string]> = {
 };
 const categories = Object.keys(unitGroups) as UnitGroup[];
 
-export function Units({ t, storage = false }: ToolProps & { storage?: boolean }) {
-  const [category, setCategory] = useState<UnitGroup>('length');
+// The storage tool reuses this without an id or preset, and sends no events.
+export function Units({ t, id, preset, storage = false }: ToolProps & Partial<CalcProps> & { storage?: boolean }) {
+  const initial = storage ? undefined : unitPreset(preset);
+  const [category, setCategory] = useState<UnitGroup>(initial?.category ?? 'length');
   const group = storage ? 'storage' : category;
   const units = Object.keys(storage ? storageUnits : unitGroups[category]);
   const options = units.map((unit) => [unit, unit] as const);
-  const [pair, setPair] = useState(unitDefaults[group]);
-  const [value, setValue] = useState(storage ? '1' : '2.5');
+  const [pair, setPair] = useState(initial?.pair ?? unitDefaults[group]);
+  const [value, setValue] = useState(initial?.value ?? (storage ? '1' : '2.5'));
+  const used = useRef(false);
   const [from, to] = pair;
+  const send = (event: 'tool_use' | 'copy') => {
+    if (id) track(event, { tool: id, format: group });
+  };
   let computed: string | undefined;
   let error: Message | undefined;
   let otherUnits: [string, string][] = [];
@@ -56,7 +64,12 @@ export function Units({ t, storage = false }: ToolProps & { storage?: boolean })
     <div className="xlocal-converter">
       <div className="xlocal-stack">
         <Select label={t('from')} value={from} options={options} onChange={(unit) => setPair([unit, to])} />
-        <TextField label={t('value')} inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" />
+        <TextField label={t('value')} inputMode="decimal" value={value} autoComplete="off" onChange={(event) => {
+          setValue(event.target.value);
+          // One event per visit, not per keystroke.
+          if (!used.current) send('tool_use');
+          used.current = true;
+        }} />
       </div>
       <button className="xlocal-button xlocal-icon xlocal-swap" type="button" onClick={exchange} aria-label={t('swap')}>
         <ArrowLeftRight aria-hidden="true" />
@@ -70,12 +83,12 @@ export function Units({ t, storage = false }: ToolProps & { storage?: boolean })
       <span className="xlocal-muted">
         {group === 'temperature' ? t('temperatureOffset') : `1 ${from} = ${displayNumber(convertUnit(group, from, to, 1))} ${to}`}
       </span>
-      <CopyButton t={t} value={computed} />
+      <CopyButton t={t} value={computed} onCopy={() => send('copy')} />
     </div>
     <Feedback t={t} error={error} />
     {otherUnits.length > 0 && <details className="xlocal-details" open>
       <summary>{t('otherUnits')}</summary>
-      <Results rows={otherUnits} t={t} />
+      <Results rows={otherUnits} t={t} onCopy={() => send('copy')} />
     </details>}
   </section>;
 }
