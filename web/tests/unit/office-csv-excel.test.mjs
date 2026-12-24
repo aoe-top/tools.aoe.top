@@ -28,7 +28,7 @@ async function readBack(bytes) {
 
 test("CSV to Excel keeps leading zeros, long digit strings and typed dates as text", async () => {
   const bytes = await toXlsx(
-    "zip,id,card,date\r\n02134,000123,4111111111111111111,2024-03-05\r\n",
+    "zip,id,card,date,code\r\n02134,000123,4111111111111111111,2024-03-05,1-2\r\n",
   );
   const workbook = await readBack(bytes);
   assert.deepEqual(
@@ -36,7 +36,7 @@ test("CSV to Excel keeps leading zeros, long digit strings and typed dates as te
     ["CSV"],
   );
   const row = workbook.getWorksheet("CSV").getRow(2);
-  const expected = ["02134", "000123", "4111111111111111111", "2024-03-05"];
+  const expected = ["02134", "000123", "4111111111111111111", "2024-03-05", "1-2"];
   expected.forEach((value, index) => {
     const cell = row.getCell(index + 1);
     assert.equal(cell.value, value);
@@ -48,7 +48,7 @@ test("CSV to Excel keeps leading zeros, long digit strings and typed dates as te
   const files = unzipSync(bytes);
   const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
   const shared = strFromU8(files["xl/sharedStrings.xml"]);
-  for (const ref of ["A2", "B2", "C2", "D2"])
+  for (const ref of ["A2", "B2", "C2", "D2", "E2"])
     assert.match(sheet, new RegExp(`<c r="${ref}"[^>]* t="s"`), ref);
   for (const value of expected) assert.ok(shared.includes(`<t>${value}</t>`), value);
 });
@@ -107,6 +107,9 @@ test("Excel to CSV writes stored values, not the formatting Excel shows", async 
   sheet.getCell("B2").numFmt = '"$"#,##0.00';
   sheet.getCell("D2").numFmt = "mm/dd/yyyy";
   sheet.addRow([{ formula: "1+1" }]);
+  // Row 4 stays empty; row 5 holds rich text and an error value.
+  sheet.getCell("A5").value = { richText: [{ text: "Bold", font: { bold: true } }, { text: " plain" }] };
+  sheet.getCell("B5").value = { error: "#DIV/0!" };
   workbook.addWorksheet("Notes", { state: "hidden" }).addRow(["second sheet"]);
   const file = new File([await workbook.xlsx.writeBuffer()], "book.xlsx");
 
@@ -118,6 +121,8 @@ test("Excel to CSV writes stored values, not the formatting Excel shows", async 
       "rate,price,total,date,phone,note",
       `0.125,1234.5,2469,2025-01-02T00:00:00.000Z,"'+1 555 0100","'=cmd"`,
       ",,,,,",
+      ",,,,,",
+      "Bold plain,#DIV/0!,,,,",
     ].join("\r\n"),
   );
   const plain = await convert({ kind: "excel-csv", file, sheet: 1, safeCsv: false });
