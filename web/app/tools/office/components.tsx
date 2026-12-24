@@ -208,16 +208,20 @@ export function Failures({ failures, t }: { failures: OfficeFailure[]; t: T }) {
     <li key={index}><CircleAlert size={17} aria-hidden="true" /><span>{name ? `${name}: ` : ""}{t(message)}</span></li>)}</ul>;
 }
 
-function DownloadLink({ file, t, locale }: { file: OfficeOutput; t: T; locale: string }) {
+function DownloadLink({ file, t, locale, onClick }: { file: OfficeOutput; t: T; locale: string; onClick?: () => void }) {
   const url = useBlobUrl(file.blob);
   return <a className="office-button" href={url} download={file.name}
-    aria-label={`${t("download")}: ${file.name}`}>
+    aria-label={`${t("download")}: ${file.name}`} onClick={onClick}>
     <Download size={17} aria-hidden="true" />
     <span>{file.name}</span><small>{readableSize(file.blob.size, locale)}</small>
   </a>;
 }
 
-export function Downloads({ files, t, locale }: { files: OfficeOutput[]; t: T; locale: string }) {
+// onDownload and onCopy feed track(); they receive counts only, never names or contents.
+export function Downloads({ files, t, locale, onDownload, onCopy }: {
+  files: OfficeOutput[]; t: T; locale: string;
+  onDownload?: (zip: boolean, count: number) => void; onCopy?: () => void;
+}) {
   const [archive, setArchive] = useState<Blob>();
   const [archiveState, setArchiveState] = useState<"idle" | "working" | "error">("idle");
   const zipRef = useRef<HTMLAnchorElement>(null);
@@ -256,7 +260,7 @@ export function Downloads({ files, t, locale }: { files: OfficeOutput[]; t: T; l
       <span role="status" className="office-note">{t("qtyFiles", new Intl.NumberFormat(locale).format(files.length))}</span></div>
     <ul className="office-list" role="list">{files.map((file, index) =>
       <li key={file.name} className="office-result-row">
-        <DownloadLink file={file} t={t} locale={locale} />
+        <DownloadLink file={file} t={t} locale={locale} onClick={() => onDownload?.(false, 1)} />
         {previewable(file) && <button type="button" className="office-button" aria-expanded={preview === index} aria-controls={previewId}
           aria-label={`${t("preview")}: ${file.name}`} onClick={() => {
             setPreview(preview === index ? undefined : index);
@@ -273,6 +277,7 @@ export function Downloads({ files, t, locale }: { files: OfficeOutput[]; t: T; l
             try {
               await navigator.clipboard.writeText(selected.text ?? "");
               setCopied("copied");
+              onCopy?.();
             } catch {
               setCopied("copyError");
             }
@@ -284,7 +289,10 @@ export function Downloads({ files, t, locale }: { files: OfficeOutput[]; t: T; l
     {files.length > 1 && <div className="office-zip">
       <a ref={zipRef} href={archiveUrl ?? "#"} download="office-results.zip" className="office-button office-primary"
         aria-busy={archiveState === "working"} onClick={(event) => {
-          if (archiveUrl) return;
+          if (archiveUrl) {
+            onDownload?.(true, files.length);
+            return;
+          }
           event.preventDefault();
           void downloadZip();
         }}>
