@@ -8,7 +8,7 @@
 | --- | --- |
 | 办公组 | `web/app/content/office.ts`，`web/app/content/pages/{lang}/` 下 `office` 分类工具的正文，`web/app/tools/office/**` |
 | 图片组 | `web/app/content/media.ts`，`web/app/content/pages/{lang}/` 下 `image` 分类工具的正文，`web/app/tools/media/**` |
-| 计算组 | `web/app/content/calc.ts`，`web/app/content/pages/{lang}/` 下 `calculate` 分类工具的正文，`web/app/tools/local/` 里计算类文件（`calculation-tools.tsx`、`converters.tsx`、`storage.tsx`、`calculator.ts`、`core.ts` 的计算函数） |
+| 计算组 | `web/app/content/calc.ts`、`web/app/content/developer.ts`，`web/app/content/pages/{lang}/` 下 `calculate` 和 `developer` 分类工具的正文，`web/app/tools/local/` 里计算类文件（`calculation-tools.tsx`、`converters.tsx`、`storage.tsx`、`calculator.ts`、`core.ts` 的计算函数），`web/app/tools/edit/**` |
 | 内链与文案 | `web/app/related.ts` 的数据，`web/app/locales/meta.ts` 的值，`web/app/content/site-profile.ts` 的真实资料 |
 | 统计 | `web/app/track.ts` 的发送部分，接到 `web/app/components/privacy.tsx` 的同意逻辑 |
 

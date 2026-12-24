@@ -3,6 +3,7 @@ import test from "node:test";
 import { office } from "../../app/content/office.ts";
 import { media } from "../../app/content/media.ts";
 import { calc } from "../../app/content/calc.ts";
+import { developer } from "../../app/content/developer.ts";
 import { entries, fixture } from "../../app/content/index.ts";
 import { fixtures } from "../../app/content/fixture/index.ts";
 import { loadArticle } from "../../app/content/load.ts";
@@ -98,16 +99,17 @@ function checkBody(a, at) {
 
 test("manifests import in plain Node and the fixture stays out of normal builds", () => {
   assert.equal(fixture, false);
-  assert.deepEqual(entries, [...office, ...media, ...calc]);
+  assert.deepEqual(entries, [...office, ...media, ...calc, ...developer]);
   assert.ok(!paths.some((p) => p.includes("seo-fixture")));
 });
 
 test("every manifest row is valid and belongs to its group file", () => {
-  checkRows([...office, ...media, ...calc], "all");
+  checkRows([...office, ...media, ...calc, ...developer], "all");
   for (const [list, group] of [
     [office, "office"],
     [media, "image"],
     [calc, "calculate"],
+    [developer, "developer"],
   ])
     for (const e of list)
       assert.ok(groups[group].includes(e.tool), `${e.tool} is not in ${group}`);

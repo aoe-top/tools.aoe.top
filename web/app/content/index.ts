@@ -2,6 +2,7 @@ import type { Entry } from "./types.ts";
 import { office } from "./office.ts";
 import { media } from "./media.ts";
 import { calc } from "./calc.ts";
+import { developer } from "./developer.ts";
 import { fixtures } from "./fixture/index.ts";
 export type { Article, Entry, Faq, Preset } from "./types.ts";
 
@@ -17,9 +18,9 @@ const key = (e: Entry) => e.tool + "/" + (e.variant ?? "");
 export const entries: readonly Entry[] = fixture
   ? [
       ...fixtures,
-      ...[...office, ...media, ...calc].filter(
+      ...[...office, ...media, ...calc, ...developer].filter(
         (e) => !fixtures.some((f) => key(f) === key(e)),
       ),
     ]
-  : [...office, ...media, ...calc];
+  : [...office, ...media, ...calc, ...developer];
 export const isFixture = (e: Entry) => fixtures.includes(e);
