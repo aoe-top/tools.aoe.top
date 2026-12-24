@@ -136,36 +136,16 @@ test("indexable pages of one language need their own title and description", () 
     { path: "/en/tools/a", html: doc("A", "Alpha") },
     { path: "/en/tools/b", html: doc("B", "Beta") },
   ];
-  checkUnique(pages, []);
+  checkUnique(pages);
   assert.throws(
     () =>
-      checkUnique(
-        [...pages, { path: "/en/tools/c", html: doc("A", "Gamma") }],
-        [],
-      ),
+      checkUnique([...pages, { path: "/en/tools/c", html: doc("A", "Gamma") }]),
     /Duplicate title on \/en\/tools\/a and \/en\/tools\/c/,
   );
   assert.throws(
     () =>
-      checkUnique(
-        [...pages, { path: "/en/tools/c", html: doc("C", "Beta") }],
-        [],
-      ),
+      checkUnique([...pages, { path: "/en/tools/c", html: doc("C", "Beta") }]),
     /Duplicate description on \/en\/tools\/b and \/en\/tools\/c/,
-  );
-  // Only the listed pair may share a value.
-  const pair = [["/en/tools/a", "/en/tools/c"]];
-  checkUnique(
-    [...pages, { path: "/en/tools/c", html: doc("A", "Gamma") }],
-    pair,
-  );
-  assert.throws(
-    () =>
-      checkUnique(
-        [...pages, { path: "/en/tools/d", html: doc("A", "Delta") }],
-        pair,
-      ),
-    /Duplicate title/,
   );
 });
 

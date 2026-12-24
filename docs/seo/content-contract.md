@@ -228,7 +228,7 @@ export const pageCopy = {
 | `yarn --cwd web test:seo` | 用测试专用页构建到 `build/seo-fixture`，检查整条链 |
 
 - 新单测放 `web/tests/unit/*.test.mjs`。浏览器测试文件不要用这个后缀。
-- 重复检查目前只放行一对旧页：`/de/category/calculate` 和 `/de/tools/calculator` 的 title 都是 "Rechner · XiaoMo Toolbox"。在 `locales/meta.ts` 给德语计算分类写单独的 `title` 后，删掉 `seo.mjs` 里的 `knownDuplicates`。
+- 重复检查没有放行表，任何两页撞 title 或 description 都会让构建失败。德语计算分类页的 title 在 `locales/meta.ts` 里单独写成 "Rechner und Umrechner"。
 - 浏览器回归需要 Go 服务，见 README。`tests/site.browser.mjs` 和 `tests/locales.browser.mjs` 的页面数、hreflang 数都从 registry 推出，加页不用改测试。`locales.browser.mjs` 会核对长文的 H1、步骤和问答，并检查每页只有一个“How to use”。
 - 查看页面和 CLS：`BASE_URL=http://127.0.0.1:<端口> node web/scripts/preview.mjs en/tools/<tool>/<variant>`，输出标题、页面宽度和 `cls`，截图在 `/tmp/xm-*.png`。
 - 测试专用页在 `web/app/content/fixture/`，只在 `VITE_SEO_FIXTURE=1` 时生成，产物放 `build/seo-fixture`，不进 `build/client` 和正式站点地图。不要在这里放正式内容。

@@ -69,11 +69,8 @@ export function checkPage(html, path, base, known) {
 }
 
 const field = (html, re) => html.match(re)?.[1] ?? "";
-// shortcut: the de category "Rechner" and the de tool "Rechner" shared this title before the
-// check existed. Remove the pair once locales/meta.ts gives the de category its own title.
-const knownDuplicates = [["/de/category/calculate", "/de/tools/calculator"]];
 /** Throws when two indexable pages of one language share a <title> or a meta description. */
-export function checkUnique(pages, allowed = knownDuplicates) {
+export function checkUnique(pages) {
   for (const [name, re] of [
     ["title", /<title>(.*?)<\/title>/],
     ["description", /<meta name="description" content="([^"]*)"/],
@@ -82,10 +79,7 @@ export function checkUnique(pages, allowed = knownDuplicates) {
     for (const { path, html } of pages) {
       const value = field(html, re),
         other = seen.get(value);
-      if (
-        other &&
-        !allowed.some((pair) => pair.includes(other) && pair.includes(path))
-      )
+      if (other)
         throw Error(`Duplicate ${name} on ${other} and ${path}: ${value}`);
       seen.set(value, path);
     }
