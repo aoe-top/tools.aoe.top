@@ -2,28 +2,22 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { related, relatedTo } from "../../app/related.ts";
 import { clean, sizeBucket, track } from "../../app/track.ts";
-import { groups } from "../../app/registry.ts";
+import { categoryOf, groups, ids } from "../../app/registry.ts";
 
 test("related tools keep the category default and follow the table when it has a row", () => {
-  assert.deepEqual(
-    relatedTo("pdf-merge"),
-    groups.office.filter((k) => k !== "pdf-merge").slice(0, 5),
-  );
-  related["pdf-merge"] = [
-    "pdf-split",
-    "nope",
-    "pdf-merge",
-    "image-pdf",
-    "pdf-split",
-  ];
-  assert.deepEqual(relatedTo("pdf-merge"), ["pdf-split", "image-pdf"]);
-  related["pdf-split"] = ["nope"];
-  assert.deepEqual(
-    relatedTo("pdf-split"),
-    groups.office.filter((k) => k !== "pdf-split").slice(0, 5),
-  );
-  delete related["pdf-merge"];
-  delete related["pdf-split"];
+  // Use a tool without a row, then restore the real table afterwards.
+  const id = ids.find((k) => !related[k]);
+  const group = groups[categoryOf(id)];
+  assert.deepEqual(relatedTo(id), group.filter((k) => k !== id).slice(0, 5));
+  const other = group.find((k) => k !== id);
+  try {
+    related[id] = [other, "nope", id, "pdf-merge", other];
+    assert.deepEqual(relatedTo(id), [other, "pdf-merge"]);
+    related[id] = ["nope"];
+    assert.deepEqual(relatedTo(id), group.filter((k) => k !== id).slice(0, 5));
+  } finally {
+    delete related[id];
+  }
 });
 
 test("track keeps only coarse fields and never user content", () => {
