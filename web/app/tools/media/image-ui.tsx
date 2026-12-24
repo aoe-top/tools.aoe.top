@@ -211,12 +211,18 @@ export function targetLines(report: TargetReport, t: ImageTranslate, lang: strin
   const values = { bytes: number.format(report.bytes), quality: report.quality, size };
   if (!reached) return [fill(t("targetMissed"), values)];
   const lines = [`${fill(t("targetResult"), values)} · ${report.resized ? fill(t("targetResized"), values) : t("targetKept")}`];
-  if (report.alreadyUnder) lines.push(fill(t("targetAlready"), { bytes: number.format(report.sourceBytes) }));
-  if (report.alreadyUnder && report.bytes > report.sourceBytes) lines.push(t("targetLarger"));
+  if (report.alreadyUnder) {
+    lines.push(fill(t(report.bytes > report.sourceBytes ? "targetLarger" : "targetAlready"), { bytes: number.format(report.sourceBytes) }));
+  }
   return lines;
 }
 
-export function FileQueue({ queue, t, lang }: { queue: Queue; t: ImageTranslate; lang: string }) {
+/** Exact byte count, for target mode, where "KB" means 1,000 bytes while sizeLabel divides by 1,024. */
+export function bytesLabel(bytes: number, t: ImageTranslate, lang: string) {
+  return fill(t("bytes"), { bytes: new Intl.NumberFormat(localeOf(lang)).format(bytes) });
+}
+
+export function FileQueue({ queue, t, lang, exact }: { queue: Queue; t: ImageTranslate; lang: string; exact?: boolean }) {
   if (!queue.files.length) return null;
   return <div className="xm-image-file-list">
     <div className="xm-image-row xm-image-list-header">
@@ -229,7 +235,7 @@ export function FileQueue({ queue, t, lang }: { queue: Queue; t: ImageTranslate;
           onClick={() => queue.setSelected(entry.id)}>
           <FileImage size={18} />
           <span><strong>{entry.file.name}</strong><small>{entry.source && `${formatLabel(entry.source.format)} · `}
-            {sizeLabel(entry.file.size, lang)}{entry.source && ` · ${entry.source.width} × ${entry.source.height}`}</small></span>
+            {exact ? bytesLabel(entry.file.size, t, lang) : sizeLabel(entry.file.size, lang)}{entry.source && ` · ${entry.source.width} × ${entry.source.height}`}</small></span>
         </button>
         {entry.result && <DownloadLink result={entry.result} t={t} compact />}
         <button className="xm-image-icon-button" type="button" disabled={queue.busy}
@@ -242,15 +248,15 @@ export function FileQueue({ queue, t, lang }: { queue: Queue; t: ImageTranslate;
   </div>;
 }
 
-export function Preview({ title, blob, format, size, lang, accent, change }: {
+export function Preview({ title, blob, format, size, lang, accent, change, label }: {
   title: string; blob: Blob; format: string; size: { width: number; height: number }; lang: string;
-  accent?: boolean; change?: number;
+  accent?: boolean; change?: number; label?: string;
 }) {
   const url = useBlobUrl(blob);
   return <figure className="xm-image-preview" data-result={accent || undefined}>
     <figcaption className="xm-image-row"><strong>{title}</strong><span className="xm-image-format">{formatLabel(format)}</span></figcaption>
     {url && <img className="xm-image-preview-photo" src={url} alt={title} />}
-    <div className="xm-image-row"><strong>{sizeLabel(blob.size, lang)} {change !== undefined && <small>
+    <div className="xm-image-row"><strong>{label ?? sizeLabel(blob.size, lang)} {change !== undefined && <small>
       ({new Intl.NumberFormat(lang === "jp" ? "ja" : lang, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 1 }).format(change)})
     </small>}</strong><small>{size.width} × {size.height}</small></div>
   </figure>;

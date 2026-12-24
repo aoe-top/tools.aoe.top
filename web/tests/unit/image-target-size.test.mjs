@@ -44,9 +44,24 @@ test("units are decimal: 1 KB = 1,000 bytes and 1 MB = 1,000,000 bytes", () => {
   // 4.35 * 1000 is 4349.999… in floating point; the limit must still be 4,350.
   assert.equal(targetBytes("4.35", "KB"), 4350);
   assert.equal(targetBytes("0.29", "KB"), 290);
-  // Partial bytes round down, so the limit is never raised.
+  // Partial bytes are cut off, so the limit is never raised, even a hair below a whole byte.
   assert.equal(targetBytes("0.0015", "KB"), 1);
   assert.equal(targetBytes("99.9999", "KB"), 99_999);
+  assert.equal(targetBytes("158.1339996", "KB"), 158_133);
+  assert.equal(targetBytes("49.9999996", "KB"), 49_999);
+  assert.equal(targetBytes("0.9999996", "KB"), 999);
+  assert.equal(targetBytes("0.0009999996", "MB"), 999);
+  assert.equal(targetBytes("2.1836619996", "MB"), 2_183_661);
+  assert.equal(targetBytes(0.1, "MB"), 100_000);
+  assert.equal(targetBytes(1e-3, "KB"), 1);
+  // Forms a number input can hold.
+  assert.equal(targetBytes("1e3", "KB"), 1_000_000);
+  assert.equal(targetBytes("1E-3", "KB"), 1);
+  assert.equal(targetBytes("2.5e+2", "KB"), 250_000);
+  assert.equal(targetBytes("00050", "KB"), 50_000);
+  assert.equal(targetBytes("50.", "KB"), 50_000);
+  assert.equal(targetBytes(".5", "KB"), 500);
+  assert.equal(targetBytes("9007199254.740991", "MB"), Number.MAX_SAFE_INTEGER);
   // Decimal limits never exceed the same number in 1,024-byte units.
   for (const [amount, unit] of targetPresets) {
     const bytes = targetBytes(amount, unit);
@@ -57,9 +72,11 @@ test("units are decimal: 1 KB = 1,000 bytes and 1 MB = 1,000,000 bytes", () => {
 
 test("empty, zero, negative, NaN and sub-byte targets are rejected", async () => {
   for (const value of ["", " ", "0", 0, -0, "-5", -1, NaN, "NaN", "abc", "100kb", null, undefined, Infinity, "Infinity", "-Infinity",
-    "0.0004", 1e300]) {
+    "0.0004", 1e300, "1e400", "1e999999999", "1e-999999999", ".", "e3", "1e", "1,5", "1 000", "1_000", "0x10", "+5",
+    "--1", "1.2.3"]) {
     assert.throws(() => targetBytes(value, "KB"), RangeError, `value ${String(value)}`);
   }
+  assert.throws(() => targetBytes("9007199254.740992", "MB"), RangeError);
   assert.throws(() => targetBytes("100", "kb"), RangeError);
   assert.throws(() => targetBytes("100", "toString"), RangeError);
   const fake = encoder(linear);
@@ -241,7 +258,8 @@ test("encoder failures, missing sizes and cancellation stop the search", async (
 test("target-size messages exist in all 10 languages with the same placeholders", async () => {
   const source = await readFile(new URL("../../app/tools/media/image-messages.ts", import.meta.url), "utf8");
   const keys = ["sizeMode", "byQuality", "byTarget", "targetSize", "unit", "targetPresets", "targetBytes", "targetHelp",
-    "targetInvalid", "targetPng", "targetResult", "targetKept", "targetResized", "targetMissed", "targetAlready", "targetLarger"];
+    "targetInvalid", "targetPng", "targetResult", "targetKept", "targetResized", "targetMissed", "targetAlready", "targetLarger",
+    "bytes"];
   for (const key of keys) {
     const line = source.split("\n").find((row) => row.startsWith(`  ${key}: [`));
     assert.ok(line, key);

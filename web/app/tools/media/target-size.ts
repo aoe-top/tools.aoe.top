@@ -30,13 +30,19 @@ export const targetPresets: readonly (readonly [number, TargetUnit])[] = [
 export const targetLimits: TargetLimits = { minQuality: 10, maxQuality: 100, minSide: 32, maxSteps: 10 };
 
 const invalid = () => new RangeError("invalidTarget");
+const decimal = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
+const unitDigits: Record<TargetUnit, number> = { KB: 3, MB: 6 };
 
-/** Converts a typed size to whole bytes with decimal units (1 KB = 1,000 bytes), rounding down. */
+/** Converts a typed size to whole bytes with decimal units (1 KB = 1,000 bytes), cutting off any partial byte. */
 export function targetBytes(value: string | number | null | undefined, unit: TargetUnit): number {
-  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
-  const scale = Object.hasOwn(targetUnits, unit) ? targetUnits[unit] : NaN;
-  // Drop float noise (4.35 * 1000 = 4349.999…) before rounding down, so the limit is never raised.
-  const bytes = Math.floor(Math.round(number * scale * 1000) / 1000);
+  // Work on the decimal digits, not on floats: 4.35 * 1000 is 4349.999…, and rounding that up could raise the limit.
+  const match = decimal.exec(typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "");
+  if (!match || !(match[1] || match[2]) || !Object.hasOwn(targetUnits, unit)) throw invalid();
+  const fraction = match[2] ?? "";
+  const digits = (match[1] + fraction).replace(/^0+/, "");
+  const shift = Number(match[3] ?? 0) + unitDigits[unit] - fraction.length;
+  if (!digits || digits.length + shift > 16) throw invalid();
+  const bytes = Number(shift >= 0 ? digits + "0".repeat(shift) : digits.slice(0, Math.max(0, digits.length + shift)) || "0");
   if (!Number.isSafeInteger(bytes) || bytes < 1) throw invalid();
   return bytes;
 }

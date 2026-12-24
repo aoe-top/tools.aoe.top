@@ -6,7 +6,7 @@ import type { ImageFormat } from "./canvas";
 import { compressToTarget, drawRotated, drawWatermark, ImageError, imageTypes, inspect, renderImage, rotatedPreview,
   rotatedSize, positions, withSource, type Position, type Size, type Source, type Watermark } from "./image-core";
 import { fill, type ImageMessage, type ImageTranslate } from "./image-messages";
-import { Batch, DownloadLink, DropZone, errorKey, Field, FileQueue, FormatField, Layout, localeOf, Preview, Range, Status,
+import { Batch, bytesLabel, DownloadLink, DropZone, errorKey, Field, FileQueue, FormatField, Layout, localeOf, Preview, Range, Status,
   useQueue, type Queue } from "./image-ui";
 import { useBlobUrl } from "./shared";
 import { targetBytes, targetPresets, targetUnits, type SizeMode, type TargetUnit } from "./target-size";
@@ -14,17 +14,20 @@ import { targetBytes, targetPresets, targetUnits, type SizeMode, type TargetUnit
 type Props = { t: ImageTranslate; lang: string };
 type TransformId = "image-converter" | "image-compressor" | "image-resize";
 
-function WorkArea({ t, lang, queue, editor }: Props & { queue: Queue; editor?: ReactNode }) {
+function WorkArea({ t, lang, queue, editor, exact }: Props & { queue: Queue; editor?: ReactNode; exact?: boolean }) {
   const { source, result } = queue.active ?? {};
+  const label = (blob: Blob) => exact ? bytesLabel(blob.size, t, lang) : undefined;
   return <>
     <DropZone t={t} onFiles={queue.add} multiple={!editor} disabled={queue.busy} />
-    <FileQueue t={t} lang={lang} queue={queue} />
+    <FileQueue t={t} lang={lang} queue={queue} exact={exact} />
     {source && <section className="xm-image-previews" aria-label={t("preview")}>
       <h2>{t("preview")}</h2>
       <div className="xm-image-preview-grid">
-        {editor || <Preview title={t("original")} blob={source.blob} format={source.format} size={source} lang={lang} />}
+        {editor || <Preview title={t("original")} blob={source.blob} format={source.format} size={source} lang={lang}
+          label={label(source.blob)} />}
         {result?.size && <Preview title={t("result")} blob={result.blob} format={result.blob.type} size={result.size}
-          lang={lang} accent change={source.file.size > 0 ? result.blob.size / source.file.size - 1 : undefined} />}
+          lang={lang} accent change={source.file.size > 0 ? result.blob.size / source.file.size - 1 : undefined}
+          label={label(result.blob)} />}
       </div>
     </section>}
   </>;
@@ -137,7 +140,7 @@ export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
     : (ratio && driver === "height" || validDimension(inputWidth)) && (ratio && driver === "width" || validDimension(inputHeight)));
   const edit = (fn: () => void) => { fn(); queue.clearResults(); };
 
-  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} />}>
+  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} exact={targetMode} />}>
     <fieldset disabled={queue.busy}>
       <FormatField format={format} onChange={(value) => edit(() => setFormat(value))} t={t} same={resize}
         unavailable={targetMode ? ["image/png"] : undefined} />
