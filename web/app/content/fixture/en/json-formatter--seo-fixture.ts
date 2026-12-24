@@ -18,6 +18,32 @@ export default {
     },
   ],
   sections: [
-    { heading: "Fixture section", body: ["Fixture section paragraph."] },
+    {
+      heading: "Fixture section",
+      id: "fixture-section",
+      body: ["Fixture section paragraph."],
+      table: {
+        head: [
+          "Fixture input",
+          "Fixture output",
+          "Fixture note with a long header",
+        ],
+        rows: [
+          [
+            '{"a":1}',
+            '{ "a": 1 }',
+            "Fixture cell that is wide enough to scroll at 320px",
+          ],
+          ["[1,2]", "[ 1, 2 ]", "Fixture second row"],
+        ],
+      },
+      links: [
+        {
+          href: "/en/tools/json-formatter#fixture-parent-section",
+          text: "Fixture anchor link",
+        },
+        { href: "/en/tools/word-count", text: "Fixture cross-group link" },
+      ],
+    },
   ],
 } satisfies Article;

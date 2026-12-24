@@ -9,6 +9,19 @@ export default {
   steps: ["Fixture step one: paste JSON.", "Fixture step two: choose Format."],
   useCases: ["Fixture use case: read an API response."],
   limits: ["Fixture limit: input stops at 1,000,000 characters."],
+  sections: [
+    {
+      heading: "Fixture parent section",
+      id: "fixture-parent-section",
+      body: ["Fixture parent section paragraph."],
+      links: [
+        {
+          href: "/en/tools/json-formatter#fixture-parent-section",
+          text: "Fixture same-page link",
+        },
+      ],
+    },
+  ],
   faq: [
     { q: "Fixture parent question?", a: "Fixture parent answer & detail." },
   ],
