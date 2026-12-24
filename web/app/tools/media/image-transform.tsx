@@ -3,27 +3,31 @@ import { useEffect, useState, type ReactNode } from "react";
 import ReactCrop, { centerCrop, makeAspectCrop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import type { ImageFormat } from "./canvas";
-import { drawRotated, drawWatermark, ImageError, imageTypes, inspect, renderImage, rotatedPreview,
+import { compressToTarget, drawRotated, drawWatermark, ImageError, imageTypes, inspect, renderImage, rotatedPreview,
   rotatedSize, positions, withSource, type Position, type Size, type Source, type Watermark } from "./image-core";
-import type { ImageMessage, ImageTranslate } from "./image-messages";
-import { Batch, DownloadLink, DropZone, errorKey, Field, FileQueue, FormatField, Layout, Preview, Range, Status,
+import { fill, type ImageMessage, type ImageTranslate } from "./image-messages";
+import { Batch, bytesLabel, DownloadLink, DropZone, errorKey, Field, FileQueue, FormatField, Layout, localeOf, Preview, Range, Status,
   useQueue, type Queue } from "./image-ui";
 import { useBlobUrl } from "./shared";
+import { targetBytes, targetPresets, targetUnits, type SizeMode, type TargetUnit } from "./target-size";
 
 type Props = { t: ImageTranslate; lang: string };
 type TransformId = "image-converter" | "image-compressor" | "image-resize";
 
-function WorkArea({ t, lang, queue, editor }: Props & { queue: Queue; editor?: ReactNode }) {
+function WorkArea({ t, lang, queue, editor, exact }: Props & { queue: Queue; editor?: ReactNode; exact?: boolean }) {
   const { source, result } = queue.active ?? {};
+  const label = (blob: Blob) => exact ? bytesLabel(blob.size, t, lang) : undefined;
   return <>
     <DropZone t={t} onFiles={queue.add} multiple={!editor} disabled={queue.busy} />
-    <FileQueue t={t} lang={lang} queue={queue} />
+    <FileQueue t={t} lang={lang} queue={queue} exact={exact} />
     {source && <section className="xm-image-previews" aria-label={t("preview")}>
       <h2>{t("preview")}</h2>
       <div className="xm-image-preview-grid">
-        {editor || <Preview title={t("original")} blob={source.blob} format={source.format} size={source} lang={lang} />}
+        {editor || <Preview title={t("original")} blob={source.blob} format={source.format} size={source} lang={lang}
+          label={label(source.blob)} />}
         {result?.size && <Preview title={t("result")} blob={result.blob} format={result.blob.type} size={result.size}
-          lang={lang} accent change={source.file.size > 0 ? result.blob.size / source.file.size - 1 : undefined} />}
+          lang={lang} accent change={source.file.size > 0 ? result.blob.size / source.file.size - 1 : undefined}
+          label={label(result.blob)} />}
       </div>
     </section>}
   </>;
@@ -40,12 +44,12 @@ function validDimension(value: string) {
   return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 16384;
 }
 
-function Options({ label, value, options, onChange }: {
-  label: string; value: string; options: [string, string][]; onChange: (value: string) => void;
+function Options({ label, value, options, onChange, unavailable }: {
+  label: string; value: string; options: [string, string][]; onChange: (value: string) => void; unavailable?: string;
 }) {
   return <div className="xm-image-field"><span>{label}</span><div className="xm-image-segments" role="group" aria-label={label}>
     {options.map(([key, text]) => <button type="button" key={key} aria-pressed={key === value}
-      onClick={() => onChange(key)}>{text}</button>)}
+      disabled={key === unavailable} onClick={() => onChange(key)}>{text}</button>)}
   </div></div>;
 }
 
@@ -63,12 +67,54 @@ function Actions({ queue, t, label, name, onRun, blocked, icon }: {
   </>;
 }
 
+/** Compressor defaults in one place, so presets can override plain fields later. */
+export const compressorDefaults: { format: ImageFormat; quality: number; sizeMode: SizeMode; targetValue: string;
+  targetUnit: TargetUnit } = { format: "image/webp", quality: 82, sizeMode: "quality", targetValue: "100", targetUnit: "KB" };
+
+function safeTargetBytes(value: string, unit: TargetUnit) {
+  try {
+    return targetBytes(value, unit);
+  } catch {
+    return undefined;
+  }
+}
+
+function TargetFields({ t, lang, value, unit, bytes, onChange }: {
+  t: ImageTranslate; lang: string; value: string; unit: TargetUnit; bytes?: number;
+  onChange: (value: string, unit: TargetUnit) => void;
+}) {
+  const number = new Intl.NumberFormat(localeOf(lang));
+  return <>
+    <div className="xm-image-pair">
+      <Field label={t("targetSize")}><input type="number" min="0" step="any" inputMode="decimal" value={value}
+        aria-invalid={bytes === undefined || undefined} onChange={(event) => onChange(event.currentTarget.value, unit)} /></Field>
+      <Field label={t("unit")}><select value={unit} onChange={(event) => onChange(value, event.currentTarget.value as TargetUnit)}>
+        {(Object.keys(targetUnits) as TargetUnit[]).map((key) => <option key={key} value={key}>{key}</option>)}
+      </select></Field>
+    </div>
+    <div className="xm-image-segments" role="group" aria-label={t("targetPresets")}>
+      {targetPresets.map(([amount, presetUnit]) => <button type="button" key={`${amount}${presetUnit}`}
+        aria-pressed={bytes === amount * targetUnits[presetUnit]}
+        onClick={() => onChange(String(amount), presetUnit)}>{number.format(amount)} {presetUnit}</button>)}
+    </div>
+    {bytes === undefined ? <p className="xm-image-error" role="alert">{t("targetInvalid")}</p>
+      : <output className="xm-image-note">{fill(t("targetBytes"), { bytes: number.format(bytes) })}</output>}
+    <p className="xm-image-note">{t("targetHelp")}</p>
+  </>;
+}
+
 export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
   const queue = useQueue(true);
   const resize = id === "image-resize";
   const compress = id === "image-compressor";
-  const [format, setFormat] = useState<ImageFormat | "original">(resize ? "original" : "image/webp");
-  const [quality, setQuality] = useState(compress ? 82 : 90);
+  const [format, setFormat] = useState<ImageFormat | "original">(resize ? "original" : compressorDefaults.format);
+  const [quality, setQuality] = useState(compress ? compressorDefaults.quality : 90);
+  const [sizeMode, setSizeMode] = useState<SizeMode>(compressorDefaults.sizeMode);
+  const [targetValue, setTargetValue] = useState(compressorDefaults.targetValue);
+  const [targetUnit, setTargetUnit] = useState<TargetUnit>(compressorDefaults.targetUnit);
+  const targetMode = compress && sizeMode === "target";
+  const limit = targetMode ? safeTargetBytes(targetValue, targetUnit) : undefined;
+  const lossy = format === "image/jpeg" || format === "image/webp" ? format : undefined;
   const [mode, setMode] = useState("dimensions");
   const [ratio, setRatio] = useState(true);
   const [driver, setDriver] = useState<keyof Size>("width");
@@ -94,11 +140,17 @@ export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
     : (ratio && driver === "height" || validDimension(inputWidth)) && (ratio && driver === "width" || validDimension(inputHeight)));
   const edit = (fn: () => void) => { fn(); queue.clearResults(); };
 
-  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} />}>
+  return <Layout t={t} main={<WorkArea queue={queue} t={t} lang={lang} exact={targetMode} />}>
     <fieldset disabled={queue.busy}>
-      <FormatField format={format} onChange={(value) => edit(() => setFormat(value))} t={t} same={resize} />
-      {format !== "image/png" ? <Range label={t("quality")} value={quality} onChange={(value) => edit(() => setQuality(value))}
+      <FormatField format={format} onChange={(value) => edit(() => setFormat(value))} t={t} same={resize}
+        unavailable={targetMode ? ["image/png"] : undefined} />
+      {compress && <Options label={t("sizeMode")} value={sizeMode} options={[["quality", t("byQuality")], ["target", t("byTarget")]]}
+        unavailable={lossy ? undefined : "target"} onChange={(value) => edit(() => setSizeMode(value as SizeMode))} />}
+      {targetMode ? <TargetFields t={t} lang={lang} value={targetValue} unit={targetUnit} bytes={limit}
+        onChange={(value, unit) => edit(() => { setTargetValue(value); setTargetUnit(unit); })} />
+        : format !== "image/png" ? <Range label={t("quality")} value={quality} onChange={(value) => edit(() => setQuality(value))}
         ends={[t("smaller"), t("higher")]} /> : <p className="xm-image-note">{t("lossless")}</p>}
+      {compress && (targetMode || !lossy) && <p className="xm-image-note">{t("targetPng")}</p>}
       {format === "image/jpeg" && <p className="xm-image-note">{t("jpegBackground")}</p>}
       <p className="xm-image-note">{t("metadata")}</p>
       {resize && <>
@@ -120,8 +172,13 @@ export function TransformTool({ id, t, lang }: Props & { id: TransformId }) {
         {!!target && valid && <output className="xm-image-note">{target.width} × {target.height}</output>}
       </>}
     </fieldset>
-    <Actions queue={queue} t={t} label={resize ? "resize" : compress ? "compress" : "run"} name={id} blocked={!valid}
-      icon={resize ? <Maximize size={17} /> : <WandSparkles size={17} />} onRun={() => void queue.run((source) => {
+    <Actions queue={queue} t={t} label={resize ? "resize" : compress ? "compress" : "run"} name={id}
+      blocked={!valid || targetMode && (!lossy || limit === undefined)}
+      icon={resize ? <Maximize size={17} /> : <WandSparkles size={17} />} onRun={() => void queue.run((source, signal) => {
+        if (targetMode) {
+          if (!lossy || limit === undefined) return Promise.reject(new ImageError("invalidData"));
+          return compressToTarget(source, lossy, limit, suffix, signal);
+        }
         const target = sizeFor(source);
         return withSource(source, (image) => renderImage(source, format === "original" ? source.format : format, target,
           quality, suffix, (context) => context.drawImage(image, 0, 0, target.width, target.height)));
