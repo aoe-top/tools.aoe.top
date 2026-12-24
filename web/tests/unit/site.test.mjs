@@ -5,8 +5,19 @@ import test from "node:test";
 process.env.VITE_SEO_FIXTURE = "1";
 const { resolvePage, metadata, switchPath, faqList } =
   await import("../../app/site.ts");
-const { ids, languages, pageLangs, paths, updatedAt } =
-  await import("../../app/registry.ts");
+const {
+  categories,
+  categoryOf,
+  entries,
+  entryOf,
+  groups,
+  ids,
+  languages,
+  pageLangs,
+  paths,
+  updatedAt,
+  variantPaths,
+} = await import("../../app/registry.ts");
 const { pageData } = await import("../../app/content/load.ts");
 const { labels } = await import("../../app/locales/ui.ts");
 const { catalog } = await import("../../app/locales/catalog.ts");
@@ -16,6 +27,11 @@ const fixtureArticle = (
 
 const variant = "/en/tools/json-formatter/seo-fixture";
 const all = Object.keys(languages);
+// Expected variant pages come straight from the manifest rows (fixture rows included), so real
+// content rows from any group need no test edits.
+const rows = entries.filter((e) => e.variant);
+const href = (lang, e) => `/${lang}/tools/${e.tool}/${e.variant}`;
+const manifestVariants = rows.flatMap((e) => e.langs.map((l) => href(l, e)));
 async function head(path) {
   const data = await pageData(resolvePage(path));
   const tags = metadata(path, "", data);
@@ -96,9 +112,12 @@ test("hreflang lists exactly the languages each page exists in", async () => {
     assert.equal(xDefault.hrefLang, "x-default");
     const target = xDefault.href.replace(/^https?:\/\/[^/]+/, "");
     assert.ok(target === "/" || known.has(target), path);
-    if (langs.length === all.length) old++;
+    if (variantPaths.includes(path)) {
+      const [, , , tool, slug] = path.split("/");
+      assert.deepEqual(langs, entryOf(tool, slug).langs, path);
+    } else if (langs.length === all.length) old++;
   }
-  assert.equal(old, paths.length - 1);
+  assert.equal(old, paths.length - manifestVariants.length);
   const { alternates } = await head(variant);
   assert.deepEqual(
     alternates.map((a) => [a.hrefLang, a.href]),
@@ -172,6 +191,12 @@ test("a long-form body overrides only its own page and merges the short guide in
 });
 
 test("lastmod dates come from the manifest and variant pages are linked, never orphaned", async () => {
+  assert.deepEqual(variantPaths, manifestVariants);
+  assert.deepEqual(
+    paths.filter((p) => p.split("/").length === 5),
+    manifestVariants,
+  );
+  assert.equal(new Set(manifestVariants).size, manifestVariants.length);
   assert.equal(updatedAt(variant), "2026-12-23");
   assert.equal(updatedAt("/en/tools/json-formatter"), "2026-12-24");
   assert.equal(updatedAt("/zh/tools/json-formatter"), "");
@@ -179,21 +204,81 @@ test("lastmod dates come from the manifest and variant pages are linked, never o
   assert.equal(updatedAt("/en"), "");
   assert.ok(paths.includes(variant));
   assert.ok(!paths.includes("/zh/tools/json-formatter/seo-fixture"));
-  const links = async (path) =>
-    (await pageData(resolvePage(path)))?.links.map((l) => l.href) ?? [];
+  // A date only on the exact page and language of a manifest row; every other page has none.
+  for (const path of paths) {
+    const [, lang, part, tool = "", slug = ""] = path.split("/");
+    const row =
+      part === "tools" &&
+      entries.find(
+        (e) =>
+          e.tool === tool &&
+          (e.variant ?? "") === slug &&
+          e.langs.includes(lang),
+      );
+    assert.equal(updatedAt(path), (row && row.updated) || "", path);
+  }
+  // Tool pages list their own variants, category pages those of their tools, /sitemap all of
+  // them, and a variant page its siblings, always in the page's own language.
+  const listed = (lang, tools, skip = "") =>
+    rows
+      .filter(
+        (e) =>
+          tools.includes(e.tool) &&
+          e.langs.includes(lang) &&
+          e.variant !== skip,
+      )
+      .map((e) => href(lang, e));
+  const linked = new Map();
+  for (const path of paths) {
+    const p = resolvePage(path);
+    const got = (await pageData(p))?.links.map((l) => l.href) ?? [];
+    const want = p.id
+      ? listed(p.lang, [p.id], p.variant)
+      : p.section === "sitemap"
+        ? listed(p.lang, ids)
+        : p.section === "category"
+          ? listed(p.lang, groups[p.cat])
+          : [];
+    assert.deepEqual(got, want, path);
+    for (const h of got) {
+      assert.ok(h.startsWith(`/${p.lang}/`), `${path} links ${h}`);
+      assert.ok(manifestVariants.includes(h), `${path} links ${h}`);
+      if (p.section === "category")
+        assert.equal(categoryOf(h.split("/")[3]), p.cat, `${path} links ${h}`);
+    }
+    linked.set(path, got);
+  }
+  for (const lang of all)
+    assert.deepEqual(
+      [...linked.get(`/${lang}/sitemap`)].sort(),
+      manifestVariants.filter((v) => v.startsWith(`/${lang}/`)).sort(),
+      lang,
+    );
+  for (const v of manifestVariants) {
+    const [, lang, , tool] = v.split("/");
+    for (const from of [
+      `/${lang}/tools/${tool}`,
+      `/${lang}/category/${categoryOf(tool)}`,
+      `/${lang}/sitemap`,
+    ])
+      assert.ok(linked.get(from).includes(v), `${from} misses ${v}`);
+  }
   for (const path of [
     "/en/tools/json-formatter",
     "/en/category/developer",
     "/en/sitemap",
   ])
-    assert.deepEqual(await links(path), [variant], path);
-  for (const path of [
-    "/zh/tools/json-formatter",
-    "/zh/sitemap",
-    "/en/category/office",
-    variant,
-  ])
-    assert.deepEqual(await links(path), [], path);
+    assert.ok(linked.get(path).includes(variant), path);
+  for (const path of ["/zh/tools/json-formatter", "/zh/sitemap", variant])
+    assert.ok(!linked.get(path).includes(variant), path);
+  // A category whose tools have no variant in that language links none (English first).
+  const bare = ["en", ...all.filter((l) => l !== "en")]
+    .flatMap((l) => categories.map((c) => `/${l}/category/${c}`))
+    .find(
+      (path) => !listed(path.split("/")[1], groups[path.split("/")[3]]).length,
+    );
+  assert.ok(bare, "some category page has no variants");
+  assert.deepEqual(linked.get(bare), [], bare);
 });
 
 test("home and category copy overrides apply per language and keep defaults when empty", async () => {
