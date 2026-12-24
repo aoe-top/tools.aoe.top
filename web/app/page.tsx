@@ -50,7 +50,8 @@ const tools = Object.fromEntries(
   ]),
 );
 // Mounted workspace height in px (en, wider than 950px / 950px and narrower), so the loading
-// placeholder holds the space and the text below does not move when the tool appears.
+// placeholder holds the space and the text below does not move when the tool appears. A variant
+// whose preset changes the tool's height has its own "tool/variant" row; others use the tool's.
 const reserve: Record<string, [number, number]> = {
   password: [657, 835],
   aes: [494, 705],
@@ -87,7 +88,7 @@ const reserve: Record<string, [number, number]> = {
   "pdf-image": [381, 492],
   "image-pdf": [460, 583],
   "image-converter": [394, 470],
-  "image-compressor": [394, 470],
+  "image-compressor": [479, 555],
   "image-resize": [621, 697],
   "image-crop": [336, 412],
   "image-watermark": [652, 728],
@@ -104,10 +105,16 @@ const reserve: Record<string, [number, number]> = {
   uuid: [424, 493],
   "color-converter": [459, 559],
   storage: [1062, 1568],
+  "excel-csv/csv-to-excel": [209, 390],
+  "image-converter/png-to-jpg": [428, 504],
+  "image-converter/webp-to-png": [319, 395],
+  "image-compressor/target-size": [763, 839],
+  "date/add-days": [329, 399],
+  "units/fahrenheit-to-celsius": [475, 762],
 };
 function Tool(props: DirectoryProps & { data: PageData | null }) {
   const { p, data } = props,
-    { t, lang, id, cat, preset } = p,
+    { t, lang, id, cat, variant, preset } = p,
     [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const Work =
@@ -122,7 +129,8 @@ function Tool(props: DirectoryProps & { data: PageData | null }) {
         } as Record<string, string>
       )[cat] || cat
     ];
-  const [wide, narrow] = reserve[id] || [240, 240];
+  const [wide, narrow] = reserve[id + "/" + variant] ||
+    reserve[id] || [240, 240];
   const loading = (
     <div
       className="panel loading"
