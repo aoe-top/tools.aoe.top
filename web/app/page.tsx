@@ -25,6 +25,7 @@ import Directory, {
 } from "./components/directory";
 import { Icon } from "./icons";
 import { Ad, ServicesProvider } from "./components/privacy";
+import { Promos } from "./monetization";
 import { Guide, Info } from "./components/content";
 import { pageData, type PageData } from "./content/load";
 import type { Preset } from "./content/types";
@@ -159,6 +160,7 @@ function Tool(props: DirectoryProps & { data: PageData | null }) {
       </div>
       <Ad slot="bottom" />
       <Guide p={p} data={data} />
+      <Promos p={p} />
       <Ad slot="side" />
     </>
   );
@@ -389,7 +391,10 @@ export default function AppPage() {
         {id ? (
           <Tool {...props} data={data} />
         ) : ["home", "category", "favorites", "recent"].includes(section) ? (
-          <Directory {...props} links={data?.links} />
+          <>
+            <Directory {...props} links={data?.links} />
+            <Promos p={p} />
+          </>
         ) : section === "404" ? (
           <>
             <section className="empty">

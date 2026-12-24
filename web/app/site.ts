@@ -184,11 +184,19 @@ export function metadata(path: string, search: string, data?: PageData | null) {
     },
   ];
   if (section === "home") {
+    // One entity in every language: a fixed name, the localized brands as alternateName.
     const { name, sameAs } = siteProfile.organization;
+    const [main, ...other] = [
+      ...new Set([
+        name,
+        ...["en", ...Object.keys(languages)].map((l) => labels(l).brand),
+      ]),
+    ].filter(Boolean);
     graph.push({
       "@type": "Organization",
       "@id": origin + "/#organization",
-      name: name || t.brand,
+      name: main,
+      alternateName: other,
       url: origin,
       logo: origin + "/logo-mt.png",
       ...(sameAs.length ? { sameAs } : {}),
