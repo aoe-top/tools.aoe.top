@@ -10,6 +10,7 @@ import {
 import type { Page } from "../site";
 import { useLocation } from "react-router";
 import { X } from "lucide-react";
+import { setSender } from "../track";
 interface Settings {
   googleAnalyticsId: string;
   googleAdsenseId: string;
@@ -69,6 +70,9 @@ function analytics(id: string) {
     page_title: document.title,
     page_referrer: "",
   });
+  // Tool events go through the same consented tag; track() has already dropped every field
+  // outside its allowlist.
+  setSender((event, params) => gtag("event", event, params));
   script("site-ga", `https://www.googletagmanager.com/gtag/js?id=${id}`);
 }
 export function Ad({ slot }: { slot: string }) {
@@ -86,7 +90,7 @@ export function Ad({ slot }: { slot: string }) {
       (window.adsbygoogle ??= []).push({});
     }
   }, [show]);
-  return show ? (
+  const ad = show ? (
     <aside className={"ad ad-" + slot} aria-label={p.t.ad}>
       <small>{p.t.ad}</small>
       <ins
@@ -98,6 +102,14 @@ export function Ad({ slot }: { slot: string }) {
       />
     </aside>
   ) : null;
+  // In-flow slots sit in a box that holds the ad's height when the boot script in root.tsx
+  // found stored "all" consent; without it the box takes no space. The side slot is absolute.
+  if (slot === "side" || !p.allowAds) return ad;
+  return (
+    <div className="ad-slot" data-empty={settings && !show ? "" : undefined}>
+      {ad}
+    </div>
+  );
 }
 export function ServicesProvider({
   p,

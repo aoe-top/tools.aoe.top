@@ -1393,6 +1393,48 @@ main > * {
 .ad:has([data-ad-status="unfilled"]) {
   display: none;
 }
+/* Sponsor, affiliate and app slots from monetization.ts (off by default). */
+.promos {
+  display: grid;
+  gap: 12px;
+  margin-top: 30px;
+}
+.promo {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 16px 20px;
+}
+.promo p {
+  margin: 0;
+  color: var(--muted);
+}
+.promo .promo-label {
+  font-size: 13px;
+}
+.promo-label b {
+  color: var(--ink);
+}
+/* In-flow ad slots. root.tsx sets data-ads only after stored "all" consent, so the box holds the
+   ad's height before the ad loads; without consent the box takes no space. Unfilled ads keep it. */
+.ad-slot {
+  display: contents;
+}
+:root[data-ads="1"] .ad-slot:not([data-empty]) {
+  display: block;
+  max-width: 970px;
+  min-height: 90px;
+  margin: 30px auto 0;
+}
+:root[data-ads="1"] .ad-slot > .ad {
+  margin: 0 auto;
+}
+@media (max-width: 740px) {
+  :root[data-ads="1"] .ad-slot:not([data-empty]) {
+    min-height: 72px;
+    margin-top: 22px;
+  }
+}
 .copy p:first-child {
   margin-top: 0;
 }

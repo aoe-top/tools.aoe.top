@@ -2,7 +2,8 @@ import { ids } from "./registry.ts";
 
 // Product events. NEVER pass file contents, file names, passwords, keys, input or output text,
 // URLs the user typed, or anything else the user entered: only the coarse fields below.
-// track() is a no-op until it is wired to the existing consent logic in components/privacy.tsx.
+// Nothing is sent until components/privacy.tsx loads Google Analytics after consent and calls
+// setSender(). Pages without analytics (sensitive tools, PDF, image, JSON) never get a sender.
 export type TrackEvent = "tool_use" | "tool_success" | "download" | "copy";
 export type SizeBucket =
   "<100KB" | "100KB-1MB" | "1-10MB" | "10-50MB" | ">50MB";
@@ -51,9 +52,27 @@ export function clean(props: TrackProps): TrackProps | null {
   return out;
 }
 
+const events: readonly TrackEvent[] = [
+  "tool_use",
+  "tool_success",
+  "download",
+  "copy",
+];
+export type Sender = (event: TrackEvent, params: TrackProps) => void;
+let sender: Sender | null = null;
+/** Called by privacy.tsx once analytics consent is granted; null stops sending. */
+export function setSender(next: Sender | null) {
+  sender = next;
+}
+/** Variant slug of the current /{lang}/tools/{tool}/{variant} page when it belongs to `tool`. */
+function pathVariant(tool: string) {
+  const [, , part, id, variant] =
+    globalThis.location?.pathname.split("/") ?? [];
+  return part === "tools" && id === tool ? variant : undefined;
+}
+
 export function track(event: TrackEvent, props: TrackProps): void {
-  const data = clean(props);
-  if (!data) return;
-  // shortcut: no sender yet; the next round sends `event` and `data` only after consent.
-  void event;
+  if (!sender || !events.includes(event)) return;
+  const data = clean({ ...props, variant: pathVariant(props.tool) });
+  if (data) sender(event, data);
 }
